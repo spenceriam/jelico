@@ -31,6 +31,8 @@ export function ChatArea() {
     streamingToolCalls,
     streamingToolResults,
     streamingSegments,
+    reasoningContent,
+    isReasoning,
     systemNotifications,
     activeConversationId,
     regenerateLastResponse,
@@ -578,6 +580,8 @@ export function ChatArea() {
               messages={messages}
               isStreaming={isStreaming}
               streamingContent={isStreaming ? streamingContent : undefined}
+              streamingReasoning={isStreaming && reasoningContent ? reasoningContent : undefined}
+              isReasoning={isReasoning}
               streamingStartedAt={isStreaming ? streamingStartTime : undefined}
               streamingToolCalls={isStreaming ? streamingToolCalls : undefined}
               streamingToolResults={isStreaming ? streamingToolResults : undefined}

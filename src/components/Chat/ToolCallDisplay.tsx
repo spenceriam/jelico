@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { diffLines } from 'diff'
 import {
   ChevronDown,
   ChevronRight,
@@ -9,6 +10,8 @@ import {
   X,
 } from 'lucide-react'
 import { DiffViewer } from '../Canvas/DiffViewer'
+import { ToolChipGroup, type ToolChipDiff, type ToolChipItem, type ToolChipStatus } from '../Thread/ToolChipGroup'
+import '../Thread/thread-cards.css'
 import type { ToolCall, ToolResult } from '../../stores/chat'
 import { useChatStore } from '../../stores/chat'
 import { useAgentStore, type SubAgent } from '../../stores/agents'
@@ -56,6 +59,62 @@ export const HIDDEN_TOOLS = new Set([
   'todo_read',           // Internal status check
   'todo_check',          // Internal status check
 ])
+
+function getShortPath(p: string): string {
+  const parts = p.split('/')
+  return parts.length > 2 ? parts.slice(-2).join('/') : parts.slice(-1)[0] || p
+}
+
+// Resource a tool call acted on (file, query, command, artifact...), shared by
+// the single-call label and the consolidated chip rows.
+function getToolCallResourceTarget(toolCall: ToolCall): string | null {
+  const args = toolCall.args || {}
+
+  switch (toolCall.name) {
+    case 'read_file':
+    case 'write_file':
+    case 'list_directory':
+      if (args.path) return getShortPath(String(args.path))
+      break
+    case 'search_files':
+      if (args.pattern) return `"${args.pattern}"`
+      break
+    case 'search_content':
+      if (args.pattern) return `"${String(args.pattern).slice(0, 30)}"`
+      break
+    case 'execute_command': {
+      const cmd = String(args.command || '')
+      const shortCmd = cmd.length > 30 ? cmd.slice(0, 30) + '...' : cmd
+      if (shortCmd) return shortCmd
+      break
+    }
+    case 'web_search':
+      if (args.query) return `"${String(args.query).slice(0, 25)}"`
+      break
+    case 'web_fetch': {
+      const url = String(args.url || '')
+      try {
+        return new URL(url).hostname
+      } catch {}
+      break
+    }
+    case 'create_artifact':
+    case 'update_artifact':
+      if (args.title) return String(args.title).slice(0, 30)
+      break
+    case 'artifact_test': {
+      const action = args.action ? String(args.action).replace(/_/g, ' ') : ''
+      if (action === 'click' && args.selector) return `click ${String(args.selector).slice(0, 30)}`
+      if (action === 'type' && args.selector) return `type ${String(args.selector).slice(0, 30)}`
+      if (action === 'wait for' && (args.selector || args.text)) return 'wait for'
+      if (action === 'open' && args.artifact_id) return `open ${String(args.artifact_id).slice(0, 12)}`
+      if (action) return action
+      break
+    }
+  }
+
+  return null
+}
 
 const INTERNAL_WEB_GATE_RESULT_TYPES = new Set(['deferred_to_subagents', 'direct_limit_reached'])
 
@@ -541,6 +600,93 @@ function getToolCallDiffPreview(toolCall: ToolCall, toolResult?: ToolResult): { 
   return { original, modified }
 }
 
+function countDiffLines(original: string, modified: string): { added: number; removed: number } {
+  let added = 0
+  let removed = 0
+
+  for (const change of diffLines(original, modified)) {
+    const lines = change.value.split('\n')
+    if (lines[lines.length - 1] === '') lines.pop()
+    if (change.added) added += lines.length
+    else if (change.removed) removed += lines.length
+  }
+
+  return { added, removed }
+}
+
+function getToolCallDiffFile(toolCall: ToolCall): string {
+  const path = pickStringValue(toolCall.args || {}, ['path', 'filePath', 'file_path', 'file'])
+  if (path) return getShortPath(path)
+  return getToolCallResourceTarget(toolCall) ?? TOOL_LABELS[toolCall.name] ?? toolCall.name
+}
+
+function buildToolChipDiffs(toolCalls: ToolCall[], resultsMap: Map<string, ToolResult>): ToolChipDiff[] {
+  const byFile = new Map<string, ToolChipDiff>()
+
+  for (const toolCall of toolCalls) {
+    const preview = getToolCallDiffPreview(toolCall, resultsMap.get(toolCall.id))
+    if (!preview) continue
+
+    const file = getToolCallDiffFile(toolCall)
+    const { added, removed } = countDiffLines(preview.original, preview.modified)
+    const existing = byFile.get(file)
+    if (existing) {
+      existing.added += added
+      existing.removed += removed
+    } else {
+      byFile.set(file, { file, added, removed })
+    }
+  }
+
+  return Array.from(byFile.values())
+}
+
+function buildToolChipItem(
+  toolCall: ToolCall,
+  toolResult: ToolResult | undefined,
+  isStreaming: boolean | undefined,
+  index: number
+): ToolChipItem {
+  const state = resolveToolCallState(toolCall, toolResult, isStreaming)
+  const formattedResult = state.hasResult && toolResult ? formatToolResult(toolResult.result) : null
+  const diffPreview = getToolCallDiffPreview(toolCall, toolResult)
+
+  let status: ToolChipStatus = 'done'
+  if (state.isCanceled || state.status === 'canceled' || state.status === 'cancelled') {
+    status = 'canceled'
+  } else if (toolResult?.error || formattedResult?.isError || state.status === 'error') {
+    status = 'failed'
+  } else if (!toolResult && (state.isInProgress || isStreaming)) {
+    status = 'running'
+  }
+
+  const detail = diffPreview ? (
+    <div>
+      <div className="text-xs text-text-muted mb-2">Changes preview</div>
+      <DiffViewer
+        original={diffPreview.original}
+        modified={diffPreview.modified}
+        className="rounded border border-border bg-bg-deep max-h-80 overflow-auto"
+      />
+    </div>
+  ) : formattedResult ? (
+    <pre className={`text-xs font-mono overflow-x-auto max-h-48 overflow-y-auto rounded p-2 ${
+      formattedResult.isError ? 'text-error bg-error/10' : 'text-text-secondary bg-bg-deep'
+    }`}>
+      {formattedResult.content}
+    </pre>
+  ) : undefined
+
+  return {
+    id: toolCall.id || `tool-call-${index}`,
+    name: toolCall.name,
+    label: TOOL_LABELS[toolCall.name] ?? toolCall.name,
+    target: getToolCallResourceTarget(toolCall) ?? undefined,
+    detail,
+    status,
+  }
+}
+
 // Single tool call display - exported for use in interleaved message segments
 export function SingleToolCallDisplay({
   toolCall,
@@ -592,71 +738,10 @@ export function SingleToolCallDisplay({
     }
 
     const baseName = TOOL_LABELS[toolCall.name] || toolCall.name
-    const args = toolCall.args || {}
-
-    // Extract resource name based on tool type
-    const getShortPath = (p: string) => {
-      const parts = p.split('/')
-      return parts.length > 2 ? parts.slice(-2).join('/') : parts.slice(-1)[0] || p
-    }
-
-    switch (toolCall.name) {
-      case 'read_file':
-      case 'write_file':
-        if (args.path) return `${baseName}: ${getShortPath(String(args.path))}`
-        break
-      case 'list_directory':
-        if (args.path) return `${baseName}: ${getShortPath(String(args.path))}`
-        break
-      case 'search_files':
-        if (args.pattern) return `${baseName}: "${args.pattern}"`
-        break
-      case 'search_content':
-        if (args.pattern) return `${baseName}: "${String(args.pattern).slice(0, 30)}"`
-        break
-      case 'execute_command': {
-        const cmd = String(args.command || '')
-        const shortCmd = cmd.length > 30 ? cmd.slice(0, 30) + '...' : cmd
-        if (shortCmd) return `Command: ${shortCmd}`
-        break
-      }
-      case 'web_search':
-        if (args.query) return `${baseName}: "${String(args.query).slice(0, 25)}"`
-        break
-      case 'web_fetch': {
-        const url = String(args.url || '')
-        try {
-          const hostname = new URL(url).hostname
-          return `${baseName}: ${hostname}`
-        } catch {}
-        break
-      }
-      case 'create_artifact':
-      case 'update_artifact':
-        if (args.title) return `${baseName}: ${String(args.title).slice(0, 30)}`
-        break
-      case 'artifact_test': {
-        const action = args.action ? String(args.action).replace(/_/g, ' ') : ''
-        if (action === 'click' && args.selector) {
-          return `${baseName}: click ${String(args.selector).slice(0, 30)}`
-        }
-        if (action === 'type' && args.selector) {
-          return `${baseName}: type ${String(args.selector).slice(0, 30)}`
-        }
-        if (action === 'wait for' && (args.selector || args.text)) {
-          return `${baseName}: wait for`
-        }
-        if (action === 'open' && args.artifact_id) {
-          return `${baseName}: open ${String(args.artifact_id).slice(0, 12)}`
-        }
-        if (action) {
-          return `${baseName}: ${action}`
-        }
-        break
-      }
-    }
-
-    return baseName
+    const target = getToolCallResourceTarget(toolCall)
+    if (!target) return baseName
+    if (toolCall.name === 'execute_command') return `Command: ${target}`
+    return `${baseName}: ${target}`
   })()
 
   const { status, hasResult, isInProgress, isCanceled } = resolveToolCallState(toolCall, toolResult, isStreaming)
@@ -1118,11 +1203,9 @@ export function buildToolRenderEntries(toolCalls: ToolCall[]): ToolRenderEntry[]
 }
 
 export function ConsolidatedToolCallGroup({
-  toolName,
   toolCalls,
   resultsMap,
   isStreaming,
-  processingToneByToolCallId,
 }: {
   toolName: string
   toolCalls: ToolCall[]
@@ -1130,80 +1213,10 @@ export function ConsolidatedToolCallGroup({
   isStreaming?: boolean
   processingToneByToolCallId: Map<string, number>
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const label = TOOL_LABELS[toolName] || toolName.replace(/_/g, ' ')
-
-  let inProgressCount = 0
-  let completedCount = 0
-  let errorCount = 0
-
-  for (const toolCall of toolCalls) {
-    const toolResult = resultsMap.get(toolCall.id)
-    const { isInProgress, isCanceled } = resolveToolCallState(toolCall, toolResult, isStreaming)
-    if (isInProgress) inProgressCount += 1
-
-    if (toolResult) {
-      const formattedResult = formatToolResult(toolResult.result)
-      if (formattedResult.isError) {
-        errorCount += 1
-      } else if (!isCanceled) {
-        completedCount += 1
-      }
-    }
-  }
-
-  const statusLabel = inProgressCount > 0
-    ? `${toolCalls.length} calls · ${inProgressCount} running`
-    : errorCount > 0
-      ? `${toolCalls.length} calls · ${errorCount} failed`
-      : `${toolCalls.length} calls`
-  const processingTone = toolCalls
-    .map((toolCall) => processingToneByToolCallId.get(toolCall.id))
-    .find((tone): tone is number => tone !== undefined) ?? 0
-  const processingToneClass = inProgressCount > 0
-    ? `tool-call-pill-processing tool-call-pill-processing-tone-${processingTone % 4}`
-    : ''
-
-  return (
-    <div className="border border-border rounded-lg overflow-hidden bg-bg-deep">
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-bg-hover transition-colors ${processingToneClass}`}
-      >
-        {expanded ? (
-          <ChevronDown className="w-4 h-4 text-text-muted flex-shrink-0" />
-        ) : (
-          <ChevronRight className="w-4 h-4 text-text-muted flex-shrink-0" />
-        )}
-        <span className="text-sm font-medium text-text-primary flex-1 truncate">
-          {label}
-        </span>
-        <span className="text-xs text-text-secondary">{statusLabel}</span>
-        {errorCount > 0 ? (
-          <XCircle className="w-4 h-4 text-error flex-shrink-0" />
-        ) : inProgressCount === 0 && completedCount > 0 ? (
-          <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
-        ) : null}
-      </button>
-
-      {expanded && (
-        <div className="border-t border-border bg-bg-surface p-2 space-y-2">
-          {toolCalls.map((toolCall, index) => (
-            <div key={toolCall.id || `grouped-tool-${index}`} className="space-y-1">
-              <div className="px-1 text-[11px] text-text-faint uppercase tracking-wide">
-                Call {index + 1}
-              </div>
-              <SingleToolCallDisplay
-                toolCall={toolCall}
-                toolResult={resultsMap.get(toolCall.id)}
-                isStreaming={isStreaming}
-                processingTone={processingToneByToolCallId.get(toolCall.id)}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+  const items = toolCalls.map((toolCall, index) =>
+    buildToolChipItem(toolCall, resultsMap.get(toolCall.id), isStreaming, index)
   )
+  const diffs = buildToolChipDiffs(toolCalls, resultsMap)
+
+  return <ToolChipGroup items={items} diffs={diffs} />
 }

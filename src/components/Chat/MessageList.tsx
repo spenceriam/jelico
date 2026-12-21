@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Message } from './Message'
 import { SystemMessage } from './SystemMessage'
+import { ThinkingBlock } from '../Thread/ThinkingBlock'
 import type { ToolCall, ToolResult, MessageUsage, SystemNotification, MessageAttachment, StreamingSegment } from '../../stores/chat'
 
 interface MessageData {
@@ -18,6 +19,8 @@ interface MessageListProps {
   messages: MessageData[]
   isStreaming?: boolean
   streamingContent?: string
+  streamingReasoning?: string
+  isReasoning?: boolean
   streamingStartedAt?: number | null
   streamingToolCalls?: ToolCall[]
   streamingToolResults?: ToolResult[]
@@ -32,6 +35,8 @@ export function MessageList({
   messages,
   isStreaming = false,
   streamingContent,
+  streamingReasoning,
+  isReasoning = false,
   streamingStartedAt,
   streamingToolCalls,
   streamingToolResults,
@@ -124,6 +129,16 @@ export function MessageList({
             modelName={notification.modelName}
           />
         ))}
+
+      {/* Streaming reasoning - shown while the model thinks */}
+      {streamingReasoning && (
+        <ThinkingBlock
+          status={isReasoning ? 'thinking' : 'done'}
+          summary="Thought"
+          text={streamingReasoning}
+          defaultOpen
+        />
+      )}
 
       {/* Streaming message - show when we have content OR tool calls */}
       {streamingContent !== undefined && (streamingContent !== '' || (streamingToolCalls && streamingToolCalls.length > 0)) && (
