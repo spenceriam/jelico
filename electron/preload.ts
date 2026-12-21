@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('jelico', {
     // File-based artifact operations
     getFilePath: (id: string) => ipcRenderer.invoke('artifacts:getFilePath', id),
     reveal: (id: string) => ipcRenderer.invoke('artifacts:reveal', id),
+    revealPath: (filePath: string) => ipcRenderer.invoke('artifacts:revealPath', filePath),
     download: (id: string) => ipcRenderer.invoke('artifacts:download', id),
     getBasePath: () => ipcRenderer.invoke('artifacts:getBasePath'),
   },

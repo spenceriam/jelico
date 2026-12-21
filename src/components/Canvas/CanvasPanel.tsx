@@ -3,8 +3,10 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useArtifactStore, type Artifact } from '../../stores/artifacts'
 import { isArtifactTypeValue, labelForKind, labelForLanguage, type ArtifactType } from '../../../shared/fileTypes'
 import { useChatStore } from '../../stores/chat'
+import { useViewerStore } from '../../stores/viewer'
 import { CodeViewer } from './CodeViewer'
 import { DocumentViewer } from './DocumentViewer'
+import { FileDispatcher } from './FileDispatcher'
 import { HtmlViewer } from './HtmlViewer'
 import { MermaidViewer } from './MermaidViewer'
 
@@ -67,6 +69,8 @@ export function CanvasPanel() {
     removeArtifact,
   } = useArtifactStore()
   const { activeConversationId } = useChatStore()
+  const openedFile = useViewerStore((state) => state.openedFile)
+  const closeFile = useViewerStore((state) => state.closeFile)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [revisionDropdownOpen, setRevisionDropdownOpen] = useState(false)
   const [revisions, setRevisions] = useState<Artifact[]>([])
@@ -213,6 +217,25 @@ export function CanvasPanel() {
       data-window-toggle="ignore"
     >
       {/* Header */}
+      {openedFile && (
+        <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <FileCode className="w-5 h-5 text-accent flex-shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-medium text-text-primary truncate">{openedFile.title}</h3>
+              <span className="text-xs text-text-muted truncate block">{openedFile.path}</span>
+            </div>
+          </div>
+          <button
+            onClick={closeFile}
+            className="p-1.5 text-text-muted hover:text-text-primary hover:bg-bg-hover rounded transition-colors"
+            title="Close file"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+      {!openedFile && (
       <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Artifact selector */}
@@ -388,10 +411,13 @@ export function CanvasPanel() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Content - overflow-hidden prevents scroll issues with Monaco editor. Individual viewers handle their own scrolling. */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {displayArtifact ? (
+        {openedFile ? (
+          <FileDispatcher file={openedFile} />
+        ) : displayArtifact ? (
           <ArtifactContent key={displayArtifact.id} artifact={displayArtifact} />
         ) : conversationArtifacts.length === 0 ? (
           <EmptyState />

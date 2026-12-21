@@ -163,6 +163,7 @@ interface Window {
       // File-based artifact operations
       getFilePath: (id: string) => Promise<{ success: boolean; filePath?: string; error?: string }>
       reveal: (id: string) => Promise<{ success: boolean; error?: string }>
+      revealPath: (filePath: string) => Promise<{ success: boolean; error?: string }>
       download: (id: string) => Promise<{ success: boolean; savedTo?: string; canceled?: boolean; error?: string }>
       getBasePath: () => Promise<{ success: boolean; basePath: string }>
     }

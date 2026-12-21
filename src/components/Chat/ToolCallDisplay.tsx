@@ -16,6 +16,7 @@ import type { ToolCall, ToolResult } from '../../stores/chat'
 import { useChatStore } from '../../stores/chat'
 import { useAgentStore, type SubAgent } from '../../stores/agents'
 import { useArtifactStore } from '../../stores/artifacts'
+import { useViewerStore } from '../../stores/viewer'
 
 interface ToolCallDisplayProps {
   toolCalls: ToolCall[]
@@ -707,6 +708,7 @@ export function SingleToolCallDisplay({
   const { agents } = useAgentStore()
   const activeConversationId = useChatStore((state) => state.activeConversationId)
   const { selectArtifact, openCanvas, artifacts } = useArtifactStore()
+  const openFile = useViewerStore((state) => state.openFile)
 
   // Get sub-agent info first for reference in useEffect
   const agentId = toolCall.name === 'spawn_agent'
@@ -748,6 +750,21 @@ export function SingleToolCallDisplay({
   const formattedResult = hasResult && toolResult ? formatToolResult(toolResult.result) : null
   const diffPreview = getToolCallDiffPreview(toolCall, toolResult)
   const hasError = !isCanceled && ((hasResult && formattedResult?.isError) || status === 'error')
+
+  // read_file results can be reopened in the right panel viewer
+  const readFileInfo = (() => {
+    if (toolCall.name !== 'read_file' || !toolResult?.result || typeof toolResult.result !== 'object') {
+      return null
+    }
+    const payload = toolResult.result as Record<string, unknown>
+    const content = typeof payload.content === 'string' ? payload.content : null
+    const resolvedPath = typeof payload.resolvedPath === 'string' ? payload.resolvedPath : null
+    if (content === null || resolvedPath === null) return null
+    const displayPath = resolvedPath.replace(/^\[Sandbox\]\s*/, '')
+    const segments = displayPath.split(/[/\\]/).filter(Boolean)
+    const title = segments[segments.length - 1] || displayPath || 'File'
+    return { content, resolvedPath, title }
+  })()
 
   const formatArtifactType = () => {
     const rawType = String(toolCall.args?.type || '').toLowerCase()
@@ -1058,6 +1075,25 @@ export function SingleToolCallDisplay({
 
           {formattedResult && toolCall.name !== 'spawn_agent' && (
             <div className="px-3 py-2">
+              {readFileInfo && (
+                <div className="mb-2 flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={() => openFile({
+                      id: `tool:${toolCall.id}`,
+                      path: readFileInfo.resolvedPath,
+                      title: readFileInfo.title,
+                      content: readFileInfo.content,
+                      source: 'tool',
+                    })}
+                    className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright transition-colors"
+                    title="Open file in right panel"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span className="underline">Open</span>
+                  </button>
+                </div>
+              )}
               <pre className={`text-xs font-mono overflow-x-auto max-h-48 overflow-y-auto rounded p-2 ${
                 formattedResult.isError ? 'text-error bg-error/10' : 'text-text-secondary bg-bg-deep'
               }`}>
