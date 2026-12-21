@@ -1,6 +1,9 @@
 import { create } from 'zustand'
+import type { ArtifactType } from '../../shared/fileTypes'
 
-export type ArtifactType = 'code' | 'document' | 'html' | 'svg' | 'mermaid'
+// Single definition lives in shared/fileTypes.ts; re-exported here so existing
+// renderer imports keep working.
+export type { ArtifactType }
 
 export interface Artifact {
   id: string

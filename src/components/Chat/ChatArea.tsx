@@ -18,6 +18,7 @@ import { MutedPathsBackground } from './MutedPathsBackground'
 import welcomeBannerUrl from '../../assets/branding/jelico-banner.png'
 import { formatElapsedTime } from '../../utils/format'
 import { notifyUserEvent } from '../../lib/notifications'
+import { extensionForPath, kindForPath } from '../../../shared/fileTypes'
 
 // Minimum display time for status messages (ms)
 const MIN_STATUS_DISPLAY_MS = 600
@@ -201,11 +202,12 @@ export function ChatArea() {
     const rawLang = String(args.language || '').toLowerCase()
     const rawTitle = String(args.title || '').toLowerCase()
     const capitalize = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value)
+    const titleKind = kindForPath(rawTitle)
 
-    if (rawType === 'html' || rawTitle.endsWith('.html') || rawTitle.endsWith('.htm')) return 'HTML page'
-    if (rawType === 'svg' || rawTitle.endsWith('.svg')) return 'SVG graphic'
-    if (rawType === 'mermaid' || rawTitle.endsWith('.mmd')) return 'diagram'
-    if (rawType === 'document') return rawTitle.endsWith('.md') ? 'markdown document' : 'document'
+    if (rawType === 'html' || titleKind === 'html') return 'HTML page'
+    if (rawType === 'svg' || titleKind === 'svg') return 'SVG graphic'
+    if (rawType === 'mermaid' || titleKind === 'mermaid') return 'diagram'
+    if (rawType === 'document') return extensionForPath(rawTitle) === 'md' ? 'markdown document' : 'document'
     if (rawType === 'code') return rawLang ? `${capitalize(rawLang)} code` : 'code'
     if (rawLang) return `${capitalize(rawLang)} code`
     return rawType || 'artifact'
