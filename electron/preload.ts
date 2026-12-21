@@ -138,6 +138,20 @@ contextBridge.exposeInMainWorld('jelico', {
     delete: (id: string) => ipcRenderer.invoke('skills:delete', id),
     importLegacy: (skills: any[]) => ipcRenderer.invoke('skills:importLegacy', skills),
   },
+  agentProfiles: {
+    list: () => ipcRenderer.invoke('agentProfiles:list'),
+    get: (id: string) => ipcRenderer.invoke('agentProfiles:get', id),
+    create: (input: any) => ipcRenderer.invoke('agentProfiles:create', input),
+    update: (id: string, updates: any) => ipcRenderer.invoke('agentProfiles:update', id, updates),
+    delete: (id: string) => ipcRenderer.invoke('agentProfiles:delete', id),
+  },
+  agentTeams: {
+    list: () => ipcRenderer.invoke('agentTeams:list'),
+    get: (id: string) => ipcRenderer.invoke('agentTeams:get', id),
+    create: (input: any) => ipcRenderer.invoke('agentTeams:create', input),
+    update: (id: string, updates: any) => ipcRenderer.invoke('agentTeams:update', id, updates),
+    delete: (id: string) => ipcRenderer.invoke('agentTeams:delete', id),
+  },
   permissions: {
     list: (workspaceId?: string) => ipcRenderer.invoke('permissions:list', workspaceId),
     get: (id: string) => ipcRenderer.invoke('permissions:get', id),

@@ -16,6 +16,7 @@ import { registerTodoHandlers } from './ipc/todos'
 import { registerSoulHandlers } from './ipc/soul'
 import { registerBackupHandlers } from './ipc/backup'
 import { registerSkillHandlers } from './ipc/skills'
+import { registerAgentProfileHandlers } from './ipc/agentProfiles'
 import { registerSpeechHandlers } from './ipc/speech'
 import { registerCompactionHandlers } from './ipc/compaction'
 import { registerUpdateHandlers } from './ipc/updates'
@@ -405,6 +406,7 @@ if (gotSingleInstanceLock) {
     registerSoulHandlers()
     registerBackupHandlers()
     registerSkillHandlers()
+    registerAgentProfileHandlers()
     registerSpeechHandlers()
     registerCompactionHandlers()
     registerUpdateHandlers()

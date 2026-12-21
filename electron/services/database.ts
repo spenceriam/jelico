@@ -26,6 +26,8 @@ interface DbSchema {
   memories: MemoryRow[]
   permissions: PermissionRow[]
   todos: TodoRow[]
+  agent_profiles: AgentProfileRow[]
+  agent_teams: AgentTeamRow[]
 }
 
 let db: DbSchema = {
@@ -38,6 +40,8 @@ let db: DbSchema = {
   memories: [],
   permissions: [],
   todos: [],
+  agent_profiles: [],
+  agent_teams: [],
 }
 
 function getDbPath() {
@@ -68,6 +72,12 @@ function loadDb(): void {
       }
       if (!db.todos) {
         db.todos = []
+      }
+      if (!db.agent_profiles) {
+        db.agent_profiles = []
+      }
+      if (!db.agent_teams) {
+        db.agent_teams = []
       }
       // Provider visibility migration: ensure legacy records have explicit flag.
       if (db.providers?.length) {
@@ -118,6 +128,8 @@ function loadDb(): void {
       memories: [],
       permissions: [],
       todos: [],
+      agent_profiles: [],
+      agent_teams: [],
     }
   }
 }
@@ -1781,5 +1793,136 @@ export const todoDb = {
     } catch (err) {
       console.error('[Migration] Failed to migrate todos from localStorage:', err)
     }
+  },
+}
+
+// Agent profile types and operations (agent roster data layer)
+interface AgentProfileRow {
+  id: string
+  name: string
+  role_prompt: string
+  mode: string
+  model: string | null
+  tools: string | null // JSON array of tool names; null = mode defaults
+  enabled: number
+  created_at: number
+  updated_at: number
+}
+
+type AgentProfileRowInput = Omit<AgentProfileRow, 'id' | 'created_at' | 'updated_at'>
+type AgentProfileRowUpdate = Partial<Omit<AgentProfileRow, 'id' | 'created_at' | 'updated_at'>>
+
+export const agentProfileDb = {
+  list(): AgentProfileRow[] {
+    // Preserve insertion order for stable roster ordering.
+    return [...db.agent_profiles]
+  },
+
+  get(id: string): AgentProfileRow | null {
+    return db.agent_profiles.find(p => p.id === id) || null
+  },
+
+  create(profile: AgentProfileRowInput): AgentProfileRow {
+    const now = Date.now()
+    const record: AgentProfileRow = {
+      ...profile,
+      id: uuid(),
+      enabled: profile.enabled ?? 1,
+      created_at: now,
+      updated_at: now,
+    }
+
+    db.agent_profiles.push(record)
+    saveDb()
+    return record
+  },
+
+  update(id: string, updates: AgentProfileRowUpdate): AgentProfileRow | null {
+    const profile = db.agent_profiles.find(p => p.id === id)
+    if (!profile) return null
+
+    if (updates.name !== undefined) profile.name = updates.name
+    if (updates.role_prompt !== undefined) profile.role_prompt = updates.role_prompt
+    if (updates.mode !== undefined) profile.mode = updates.mode
+    if (updates.model !== undefined) profile.model = updates.model
+    if (updates.tools !== undefined) profile.tools = updates.tools
+    if (updates.enabled !== undefined) profile.enabled = updates.enabled
+    profile.updated_at = Date.now()
+
+    saveDb()
+    return profile
+  },
+
+  delete(id: string): boolean {
+    const nextProfiles = db.agent_profiles.filter(p => p.id !== id)
+    if (nextProfiles.length === db.agent_profiles.length) return false
+
+    db.agent_profiles = nextProfiles
+    saveDb()
+    return true
+  },
+}
+
+// Agent team types and operations (agent roster data layer)
+interface AgentTeamRow {
+  id: string
+  name: string
+  lead_mode: string
+  council_target: number
+  council_max_rounds: number
+  council_min_reviewers: number
+  created_at: number
+  updated_at: number
+}
+
+type AgentTeamRowInput = Omit<AgentTeamRow, 'id' | 'created_at' | 'updated_at'>
+type AgentTeamRowUpdate = Partial<Omit<AgentTeamRow, 'id' | 'created_at' | 'updated_at'>>
+
+export const agentTeamDb = {
+  list(): AgentTeamRow[] {
+    // Preserve insertion order for stable team ordering.
+    return [...db.agent_teams]
+  },
+
+  get(id: string): AgentTeamRow | null {
+    return db.agent_teams.find(t => t.id === id) || null
+  },
+
+  create(team: AgentTeamRowInput): AgentTeamRow {
+    const now = Date.now()
+    const record: AgentTeamRow = {
+      ...team,
+      id: uuid(),
+      created_at: now,
+      updated_at: now,
+    }
+
+    db.agent_teams.push(record)
+    saveDb()
+    return record
+  },
+
+  update(id: string, updates: AgentTeamRowUpdate): AgentTeamRow | null {
+    const team = db.agent_teams.find(t => t.id === id)
+    if (!team) return null
+
+    if (updates.name !== undefined) team.name = updates.name
+    if (updates.lead_mode !== undefined) team.lead_mode = updates.lead_mode
+    if (updates.council_target !== undefined) team.council_target = updates.council_target
+    if (updates.council_max_rounds !== undefined) team.council_max_rounds = updates.council_max_rounds
+    if (updates.council_min_reviewers !== undefined) team.council_min_reviewers = updates.council_min_reviewers
+    team.updated_at = Date.now()
+
+    saveDb()
+    return team
+  },
+
+  delete(id: string): boolean {
+    const nextTeams = db.agent_teams.filter(t => t.id !== id)
+    if (nextTeams.length === db.agent_teams.length) return false
+
+    db.agent_teams = nextTeams
+    saveDb()
+    return true
   },
 }

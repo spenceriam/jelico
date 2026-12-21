@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { X, Plus, Trash2, Check, AlertCircle, AlertTriangle, Settings as SettingsIcon, Archive, Database, Edit2, Loader2, Search, HardDrive, Eye, EyeOff, Shield, User, Palette, GripVertical } from 'lucide-react'
+import { X, Plus, Trash2, Check, AlertCircle, AlertTriangle, Settings as SettingsIcon, Archive, Database, Edit2, Loader2, Search, HardDrive, Eye, EyeOff, Shield, User, Palette, GripVertical, Bot } from 'lucide-react'
 import { useProviderStore } from '../../stores/providers'
 import { useUIStore } from '../../stores/ui'
 import { useChatStore } from '../../stores/chat'
@@ -13,11 +13,12 @@ import { PermissionsSettings } from './PermissionsSettings'
 import { ProfileSettings } from './ProfileSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { ArchiveSettings } from './ArchiveSettings'
+import { AgentsSettings } from './AgentsSettings'
 import { getSupportedReasoningEfforts, REASONING_EFFORT_LABELS, type ReasoningEffort } from '../../lib/reasoning'
 // MicrophoneSettings disabled - WASM crashes on Windows ARM64, will revisit later
 // import { MicrophoneSettings } from './MicrophoneSettings'
 
-type SettingsTab = 'profile' | 'appearance' | 'general' | 'archive' | 'providers' | 'permissions' | 'skills' | 'backup'
+type SettingsTab = 'profile' | 'appearance' | 'general' | 'archive' | 'providers' | 'agents' | 'permissions' | 'skills' | 'backup'
 
 interface SettingsProps {
   onClose: () => void
@@ -642,7 +643,7 @@ export function Settings({ onClose }: SettingsProps) {
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-border px-6">
+        <div className="flex flex-wrap border-b border-border px-6">
           <button
             onClick={() => setActiveTab('profile')}
             className={`px-4 py-3 text-sm flex items-center gap-2 border-b-2 -mb-px transition-colors ${
@@ -686,6 +687,17 @@ export function Settings({ onClose }: SettingsProps) {
           >
             <Database className="w-4 h-4" />
             Providers
+          </button>
+          <button
+            onClick={() => setActiveTab('agents')}
+            className={`px-4 py-3 text-sm flex items-center gap-2 border-b-2 -mb-px transition-colors ${
+              activeTab === 'agents'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            Agents
           </button>
           <button
             onClick={() => setActiveTab('permissions')}
@@ -1126,6 +1138,8 @@ export function Settings({ onClose }: SettingsProps) {
               )}
             </div>
           )}
+
+          {activeTab === 'agents' && <AgentsSettings />}
 
           {activeTab === 'skills' && <SkillManager />}
 

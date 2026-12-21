@@ -417,6 +417,7 @@ export interface SubAgentRecord {
   model: string
   workspacePath?: string
   siblingContext?: string // Info about other agents working in parallel
+  rolePrompt?: string // Custom role instructions from an agent profile
 }
 
 // In-memory storage for active sub-agents
@@ -588,6 +589,7 @@ export async function spawnSubAgent(params: {
   model: string
   workspacePath?: string
   siblingContext?: string // Info about other agents working in parallel
+  rolePrompt?: string // Custom role instructions from an agent profile
 }): Promise<string> {
   // Check agent limit for this conversation
   if (params.conversationId) {
@@ -662,6 +664,7 @@ export async function spawnSubAgent(params: {
     model: params.model,
     workspacePath: params.workspacePath,
     siblingContext: effectiveSiblingContext,
+    rolePrompt: params.rolePrompt,
   }
 
   activeAgents.set(agentId, agent)
@@ -1477,7 +1480,8 @@ async function runSubAgent(agentId: string): Promise<void> {
       agent.task,
       agent.mode,
       agent.workspacePath,
-      agent.siblingContext
+      agent.siblingContext,
+      agent.rolePrompt
     )
     agent.messages = [
       { role: 'system', content: systemPrompt },
@@ -2150,7 +2154,8 @@ function buildSubAgentSystemPrompt(
   task: string,
   mode: string,
   workspacePath?: string,
-  siblingContext?: string
+  siblingContext?: string,
+  rolePrompt?: string
 ): string {
   const normalizedMode: AgentMode = (mode as AgentMode) || 'auto'
   const subAgentCaps = getModeCapabilities(normalizedMode).subAgent
@@ -2187,6 +2192,14 @@ After research, write:
 2. **Details** — Specifics the main AI needs
 3. **Recommendations** — What should be done next (if applicable)
 `
+
+  if (rolePrompt) {
+    prompt += `\n## YOUR ROLE
+You are filling a specific role in this team. Apply it alongside the rules above, but the rules always win on tool access and safety:
+
+${rolePrompt}
+`
+  }
 
   // Add sibling context if provided
   if (siblingContext) {
