@@ -170,6 +170,7 @@ contextBridge.exposeInMainWorld('jelico', {
       description: string
       preview?: string
       workspaceId?: string
+      conversationId?: string
     }) => void) => {
       const handler = (_: any, request: any) => callback(request)
       ipcRenderer.on('permission:request', handler)

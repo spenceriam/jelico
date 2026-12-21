@@ -765,6 +765,7 @@ interface MainProcessPermissionRequest {
   description: string
   preview?: string
   workspaceId?: string
+  conversationId?: string
 }
 
 // Soul types

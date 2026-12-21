@@ -9,6 +9,7 @@ import { useArtifactStore } from '../../stores/artifacts'
 import { useClarificationStore, type ClarificationRequest } from '../../stores/clarification'
 import { MessageList } from './MessageList'
 import { ChatInput } from './ChatInput'
+import { InlineApprovals } from '../Thread/InlineApprovals'
 import { ModeSelector } from '../ModeSelector/ModeSelector'
 import { WorkspaceSelector } from '../Workspace/WorkspaceSelector'
 import { ModelSelector } from '../Model/ModelSelector'
@@ -591,6 +592,8 @@ export function ChatArea() {
               onRetryUnansweredMessage={handleRetryUnansweredMessage}
               userName={userName || undefined}
             />
+
+            <InlineApprovals />
 
             {interruptedStream && !isStreaming && (
               <div className="mt-4 rounded-lg border border-border bg-bg-surface px-3 py-2 flex items-center justify-between gap-3">

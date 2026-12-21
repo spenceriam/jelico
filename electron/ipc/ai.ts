@@ -3543,6 +3543,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
                   : `The AI wants to write ${content.length} characters to this file.`,
                 preview: content.length > 500 ? content.slice(0, 500) + '\n...(truncated)' : content,
                 workspaceId: streamContext.workspacePath,
+                conversationId: streamContext.conversationId,
               })
               if (result.permission === 'deny') {
                 return { success: false, error: 'Permission denied by user' }
@@ -3606,6 +3607,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
                   : 'The AI wants to run this command.',
                 preview: command,
                 workspaceId: streamContext.workspacePath,
+                conversationId: streamContext.conversationId,
               })
               if (result.permission === 'deny') {
                 return { success: false, error: 'Permission denied by user' }
@@ -3697,6 +3699,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
             description: 'The AI wants to run a Node.js script in the sandbox to orchestrate tools locally.',
             preview: script.slice(0, 200) + (script.length > 200 ? '...' : ''),
             workspaceId: streamContext.workspacePath,
+            conversationId: streamContext.conversationId,
           })
           if (result.permission === 'deny') {
             return { success: false, error: 'Permission denied by user' }
