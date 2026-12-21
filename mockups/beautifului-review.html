@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Beautiful UI - component grading for Jelico</title>
+<style>
+  :root {
+    --bg-void: #08080a; --bg-deep: #0d0d10; --bg-surface: #141418;
+    --bg-elevated: #1a1a20; --bg-hover: #222228; --bg-active: #2a2a32;
+    --text-primary: #e8e6e3; --text-secondary: #a09a92; --text-muted: #6b6660; --text-faint: #4a4540;
+    --accent: #d4a574; --accent-bright: #e8c49a; --accent-dim: #b8863d; --accent-glow: rgba(212,165,116,.15);
+    --success: #5cb97b; --error: #e85c5c; --warning: #e8a84c; --info: #5c9ee8;
+    --border: #2a2926; --border-subtle: #1f1e1c;
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); font-size: 13px; line-height: 1.55; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 40px 32px 80px; }
+  header { margin-bottom: 28px; }
+  h1 { font-size: 21px; font-weight: 600; margin: 0 0 6px; letter-spacing: .01em; }
+  .sub { color: var(--text-muted); font-size: 12.5px; max-width: 760px; }
+  .meta { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px; font-size: 11px; color: var(--text-secondary); background: var(--bg-surface); }
+  .pill.gold { border-color: var(--accent-dim); color: var(--accent); }
+  .pill.green { border-color: rgba(92,185,123,.4); color: var(--success); }
+
+  h2 { font-size: 14px; font-weight: 600; margin: 36px 0 12px; }
+  h2 .count { color: var(--text-faint); font-family: var(--font-mono); font-size: 10.5px; margin-left: 6px; font-weight: 400; }
+
+  .table-wrap { border: 1px solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; background: var(--bg-surface); }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { position: sticky; top: 0; background: var(--bg-elevated); text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); font-weight: 500; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 9px 14px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--bg-elevated); }
+  td.num { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); width: 34px; }
+  td.comp { font-weight: 500; white-space: nowrap; }
+  td.today { color: var(--text-secondary); font-size: 12px; }
+  td.notes { color: var(--text-muted); font-size: 12px; }
+  td.grade { width: 56px; }
+  .g { display: inline-block; min-width: 34px; text-align: center; border-radius: 999px; padding: 2px 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; border: 1px solid; }
+  .g-a { color: var(--success); border-color: rgba(92,185,123,.4); background: rgba(92,185,123,.08); }
+  .g-b { color: var(--accent); border-color: var(--accent-dim); background: var(--accent-glow); }
+  .g-c { color: var(--text-muted); border-color: var(--border); background: var(--bg-elevated); }
+  .g-na { color: var(--text-faint); border-color: var(--border-subtle); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 6px; }
+  .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 14px 16px; }
+  .card .k { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); }
+  .card .v { font-size: 18px; font-weight: 600; margin: 4px 0 2px; }
+  .card .why { font-size: 11.5px; color: var(--text-muted); }
+  .card.high .v { color: var(--success); } .card.mid .v { color: var(--accent); } .card.low .v { color: var(--text-muted); }
+
+  ul.notes { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 12.5px; }
+  ul.notes li { margin-bottom: 5px; }
+  .widths { display: grid; grid-template-columns: 180px 1fr; gap: 8px 14px; font-size: 12.5px; align-items: baseline; }
+  .widths .w { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+  .widths .d { color: var(--text-secondary); }
+  footer { margin-top: 44px; color: var(--text-faint); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Beautiful UI &mdash; component grading for Jelico</h1>
+    <div class="sub">Review of all 27 primitives at beautifului.dev against Jelico's existing components, with adoption confidence. Design language grades A&minus;; the library grades B.</div>
+    <div class="meta">
+      <span class="pill gold">MIT license &middot; React + Tailwind &middot; shadcn registry</span>
+      <span class="pill green">Chat primitives: adopt</span>
+      <span class="pill">Reviewed Dec 19, 2026</span>
+    </div>
+  </header>
+
+  <h2>Component grades <span class="count">27 components</span></h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Component</th><th>Jelico counterpart today</th><th>Grade</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td class="num">02</td><td class="comp">Thinking</td><td class="today">none &mdash; reasoning isn't surfaced</td><td class="grade"><span class="g g-a">A</span></td><td class="notes">Biggest win. Steps / reasoning / search / coding tabs.</td></tr>
+        <tr><td class="num">07</td><td class="comp">Tool Chips</td><td class="today">tool-call pills, "Completed actions"</td><td class="grade"><span class="g g-a">A</span></td><td class="notes">Grouped calls with diff chips &mdash; already designed.</td></tr>
+        <tr><td class="num">04</td><td class="comp">Approval Card</td><td class="today">PermissionDialog (modal)</td><td class="grade"><span class="g g-a">A&minus;</span></td><td class="notes">Inline beats modal. Options + custom answer.</td></tr>
+        <tr><td class="num">05</td><td class="comp">Expired Approval</td><td class="today">no expiry states</td><td class="grade"><span class="g g-a">A&minus;</span></td><td class="notes">Waiting / expired / timed out / failed / approved state model.</td></tr>
+        <tr><td class="num">01</td><td class="comp">Loading State</td><td class="today">braille loader / spinners</td><td class="grade"><span class="g g-a">A&minus;</span></td><td class="notes">Pixel-grid loader with elapsed time &mdash; drop-in polish.</td></tr>
+        <tr><td class="num">11</td><td class="comp">Prompt Bar</td><td class="today">ChatInput + ModeSelector + ModelSelector</td><td class="grade"><span class="g g-a">A&minus;</span></td><td class="notes">Jelico has more features; this has better composition.</td></tr>
+        <tr><td class="num">21</td><td class="comp">Code Block</td><td class="today">artifact code viewer</td><td class="grade"><span class="g g-a">A&minus;</span></td><td class="notes">Unified diff mode is better than ours.</td></tr>
+        <tr><td class="num">08</td><td class="comp">Task Rows</td><td class="today">TodoPanel</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Live status per row beats a static checklist.</td></tr>
+        <tr><td class="num">06</td><td class="comp">Agent Ask</td><td class="today">ClarificationPanel</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">One ask foreground, rest queued &mdash; smarter model.</td></tr>
+        <tr><td class="num">13</td><td class="comp">Context Cards</td><td class="today">memory system, no chunk UI</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Shows what the AI actually read.</td></tr>
+        <tr><td class="num">23</td><td class="comp">Selection Actions</td><td class="today">none</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Highlight &rarr; explain / improve / shorten in-thread.</td></tr>
+        <tr><td class="num">18</td><td class="comp">Search</td><td class="today">CommandPalette</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Ours is more capable; theirs is cleaner.</td></tr>
+        <tr><td class="num">14</td><td class="comp">Diff Table</td><td class="today">canvas diffs</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Good review pattern for proposed edits.</td></tr>
+        <tr><td class="num">26</td><td class="comp">Credential Setup</td><td class="today">provider settings</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Pairs with the secure-input card.</td></tr>
+        <tr><td class="num">03</td><td class="comp">Streaming Text</td><td class="today">Message.tsx</td><td class="grade"><span class="g g-b">B+</span></td><td class="notes">Follow-ups and source chips are missing in ours.</td></tr>
+        <tr><td class="num">09</td><td class="comp">Task Plan</td><td class="today">TodoPanel</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Plan &rarr; approve &rarr; run in the same card.</td></tr>
+        <tr><td class="num">12</td><td class="comp">Recommendation Card</td><td class="today">none</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Suggestion with confidence meter.</td></tr>
+        <tr><td class="num">17</td><td class="comp">Sidebar Nav</td><td class="today">Sidebar.tsx</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Ours is far more capable; theirs is calmer.</td></tr>
+        <tr><td class="num">25</td><td class="comp">Agent Avatar</td><td class="today">random first names</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Glass marble identity grown from the agent name.</td></tr>
+        <tr><td class="num">24</td><td class="comp">Agent Screen</td><td class="today">browser card / sub-agent preview</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Watch the agent's screen &mdash; aligns with computer use.</td></tr>
+        <tr><td class="num">27</td><td class="comp">Automation Sentence</td><td class="today">none</td><td class="grade"><span class="g g-b">B</span></td><td class="notes">Good model for scheduler UI.</td></tr>
+        <tr><td class="num">10</td><td class="comp">Chat</td><td class="today">ChatArea</td><td class="grade"><span class="g g-b">B&minus;</span></td><td class="notes">Demo-grade; ours is the real thing.</td></tr>
+        <tr><td class="num">16</td><td class="comp">Filter Table</td><td class="today">archive list</td><td class="grade"><span class="g g-c">C</span></td><td class="notes">Generic table pattern.</td></tr>
+        <tr><td class="num">19</td><td class="comp">Flowchart</td><td class="today">none</td><td class="grade"><span class="g g-c">C</span></td><td class="notes">Future automations.</td></tr>
+        <tr><td class="num">20</td><td class="comp">Insight Cards</td><td class="today">none</td><td class="grade"><span class="g g-c">C</span></td><td class="notes">Product demo, not a primitive.</td></tr>
+        <tr><td class="num">22</td><td class="comp">Fine-tune Card</td><td class="today">none</td><td class="grade"><span class="g g-c">C</span></td><td class="notes">Niche design inspector.</td></tr>
+        <tr><td class="num">15</td><td class="comp">Records Table</td><td class="today">none</td><td class="grade"><span class="g g-na">N/A</span></td><td class="notes">CRM grid &mdash; irrelevant to Jelico.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Confidence to switch over</h2>
+  <div class="cards">
+    <div class="card high"><div class="k">High</div><div class="v">~85%</div><div class="why">In-thread chat set: Thinking, Tool Chips, Approval, Expired Approval, Loading, Prompt Bar. MIT, plain React + Tailwind, self-contained; tokens map onto our CSS vars.</div></div>
+    <div class="card mid"><div class="k">Medium</div><div class="v">~60%</div><div class="why">Task Rows / Plan, Agent Ask, Chat shell &mdash; visuals port easily, but they must be wired to real stores and some are demo-grade.</div></div>
+    <div class="card low"><div class="k">Low</div><div class="v">~35%</div><div class="why">Page-level components (tables, flowchart, sidebar, insight cards). Showcase pieces, not worth switching.</div></div>
+  </div>
+  <ul class="notes">
+    <li>Audit each component for accessibility and edge cases &mdash; these are showcase demos, not a hardened library.</li>
+    <li>Map their <span style="font-family:var(--font-mono);font-size:11px">--ds-*</span> foundation tokens to Jelico's <span style="font-family:var(--font-mono);font-size:11px">--bg-* / --accent / --border</span>.</li>
+    <li>Keep the MIT notice per component.</li>
+  </ul>
+
+  <h2>Card width system</h2>
+  <p class="sub" style="margin-bottom:12px">Uniform width is what makes the chat feel like "card after card". Codex uses compact rows, narrow approvals and inline image cards that open on click.</p>
+  <div class="widths">
+    <span class="w">inline</span><span class="d">Tool chips, thinking header, diff chips, status rows &mdash; content width</span>
+    <span class="w">compact card</span><span class="d">Approvals, agent ask, credential / secret, recommendation &mdash; max ~480px</span>
+    <span class="w">column card</span><span class="d">Browser, terminal, artifact, diff table, task plan &mdash; thread width, max ~760px</span>
+    <span class="w">full bleed</span><span class="d">Data tables and the inspector</span>
+  </div>
+
+  <footer>Beautiful UI by Turbo Product design studio &middot; beautifului.dev &middot; MIT License &middot; graded against Jelico v0.40.0 shell</footer>
+</div>
+</body>
+</html>

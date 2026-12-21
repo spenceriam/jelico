@@ -1,0 +1,1553 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Beautiful UI - component lab for Jelico</title>
+<style>
+  :root {
+    --bg-void: #08080a; --bg-deep: #0d0d10; --bg-surface: #141418;
+    --bg-elevated: #1a1a20; --bg-hover: #222228; --bg-active: #2a2a32;
+    --text-primary: #e8e6e3; --text-secondary: #a09a92; --text-muted: #6b6660; --text-faint: #4a4540;
+    --accent: #d4a574; --accent-bright: #e8c49a; --accent-dim: #b8863d; --accent-glow: rgba(212,165,116,.15);
+    --success: #5cb97b; --error: #e85c5c; --warning: #e8a84c; --info: #5c9ee8;
+    --border: #2a2926; --border-subtle: #1f1e1c; --border-strong: rgba(255,255,255,.15);
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px;
+  }
+  :root.light {
+    --bg-void: #f7f2ea; --bg-deep: #d7cab7; --bg-surface: #e7dccb;
+    --bg-elevated: #f3ede2; --bg-hover: #ddd1be; --bg-active: #cfbfaa;
+    --text-primary: #191612; --text-secondary: #4e473f; --text-muted: #70675c; --text-faint: #9b9186;
+    --accent: #9f740f; --accent-bright: #b58411; --accent-dim: #7d5a0c; --accent-glow: rgba(159,116,15,.18);
+    --border: #c8b79f; --border-subtle: #d9cab7; --border-strong: #9f896d;
+    --success: #2f7d4c; --error: #b53a3a; --warning: #a46812; --info: #2f6bb0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); font-size: 12px; line-height: 1.5; transition: background .2s, color .2s; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 34px 30px 90px; }
+
+  header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 6px; }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 5px; letter-spacing: .01em; }
+  .sub { color: var(--text-muted); font-size: 12px; max-width: 680px; }
+  .theme-toggle { margin-left: auto; flex: none; display: flex; gap: 2px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 3px; }
+  .theme-toggle button { border: none; background: transparent; color: var(--text-muted); padding: 4px 10px; border-radius: var(--r-sm); cursor: pointer; font-family: var(--font-body); font-size: 11px; }
+  .theme-toggle button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
+
+  .toc { display: flex; gap: 6px; margin: 16px 0 26px; flex-wrap: wrap; }
+  .toc a { color: var(--text-secondary); text-decoration: none; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 3px 11px; font-size: 11px; }
+  .toc a:hover { border-color: var(--border); color: var(--text-primary); background: var(--bg-surface); }
+
+  h2.group { font-size: 13px; font-weight: 600; margin: 30px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2.group::after { content: ""; flex: 1; height: 1px; background: var(--border-subtle); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 13px; }
+  .demo { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-lg); padding: 13px 14px 14px; display: flex; flex-direction: column; gap: 4px; min-height: 170px; }
+  .demo.wide { grid-column: 1 / -1; }
+  .demo.half { grid-column: span 1; }
+  .demo-head { display: flex; align-items: center; gap: 8px; }
+  .demo-head .num { font-family: var(--font-mono); font-size: 10px; color: var(--text-faint); }
+  .demo-head .name { font-size: 12px; font-weight: 600; }
+  .demo-head .grade { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; border: 1px solid var(--accent-dim); color: var(--accent); border-radius: 999px; padding: 1px 7px; }
+  .demo-head .grade.g-b { border-color: var(--border); color: var(--text-muted); }
+  .ic { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+  .act-row .ic { width: 13px; height: 13px; }
+  .bdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: 0; }
+  .demo-desc { color: var(--text-muted); font-size: 10.5px; margin-bottom: 4px; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 4px 0; min-height: 0; }
+  .stage.left { justify-content: flex-start; }
+  .stage.stretch { align-items: stretch; justify-content: stretch; }
+  .stage.stretch > * { flex: 1; }
+
+  /* shared controls */
+  .btn { border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); padding: 4px 11px; font-size: 10.5px; cursor: pointer; font-family: var(--font-body); transition: background .12s; }
+  .btn:hover { background: var(--bg-hover); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--bg-deep); font-weight: 600; }
+  .btn-accent:hover { background: var(--accent-bright); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .chip { border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px 9px; font-size: 10px; color: var(--text-secondary); background: var(--bg-elevated); cursor: pointer; font-family: var(--font-body); }
+  .chip:hover { border-color: var(--border); color: var(--text-primary); }
+  .chip.on { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-glow); }
+  .mono { font-family: var(--font-mono); }
+  .field { background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); color: var(--text-primary); padding: 6px 9px; font-family: var(--font-body); font-size: 11px; outline: none; }
+  .field:focus { border-color: var(--accent-dim); }
+  .seg { display: flex; gap: 2px; background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 2px; }
+  .seg button { flex: 1; border: none; background: transparent; color: var(--text-muted); font-family: var(--font-body); font-size: 10.5px; padding: 4px 9px; border-radius: var(--r-sm); cursor: pointer; }
+  .seg button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
+  .cardbox { border: 1px solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); overflow: hidden; width: 100%; }
+
+  /* 01 loading */
+  .loader { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; min-height: 14px; }
+  .loader.grid { display: grid; grid-template-columns: repeat(5, 7px); gap: 3px; }
+  .loader i { width: 7px; height: 7px; border-radius: 1.5px; background: var(--accent); opacity: .15; animation: pxwave 1.6s infinite; }
+  @keyframes pxwave { 0% { opacity: .15; } 22% { opacity: 1; } 44%, 100% { opacity: .15; } }
+  .loader.dots { gap: 5px; }
+  .loader.dots i { width: 5px; height: 5px; border-radius: 50%; animation: dotpulse 1.2s infinite; }
+  @keyframes dotpulse { 0%, 60%, 100% { opacity: .2; transform: scale(.7); } 30% { opacity: 1; transform: scale(1); } }
+  .loader.orbit i { width: 14px; height: 14px; border-radius: 50%; background: transparent; border: 2px solid var(--bg-active); border-top-color: var(--accent); animation: spin .8s linear infinite; opacity: 1; }
+  .loader.surfer { align-items: flex-end; gap: 3px; height: 14px; }
+  .loader.surfer i { width: 3px; height: 12px; border-radius: 2px; transform-origin: bottom; animation: surf 1.1s ease-in-out infinite; }
+  @keyframes surf { 0%, 100% { transform: scaleY(.35); opacity: .35; } 50% { transform: scaleY(1); opacity: 1; } }
+  .loading-line { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 11.5px; }
+  .loading-line .el { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  /* 02 thinking */
+  .think { width: 100%; border: 1px solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface); overflow: hidden; }
+  .think-head { display: flex; align-items: center; gap: 8px; padding: 8px 11px; cursor: pointer; color: var(--text-secondary); font-size: 11px; user-select: none; }
+  .think-head:hover { color: var(--text-primary); }
+  .think-head .chev { margin-left: auto; font-size: 9px; color: var(--text-faint); transition: transform .15s; }
+  .think.open .chev { transform: rotate(90deg); }
+  .think-body { max-height: 0; overflow: hidden; opacity: 0; border-top: 1px solid transparent; padding: 0 11px; transition: max-height .3s ease, opacity .25s ease, padding .3s ease, border-color .3s ease; }
+  .think.open .think-body { max-height: 140px; opacity: 1; border-top-color: var(--border-subtle); padding: 9px 11px; }
+  .ttabs { display: flex; gap: 10px; margin-bottom: 7px; }
+  .ttab { font-size: 10px; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; padding-bottom: 2px; }
+  .ttab.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .tpane { display: none; font-size: 10.5px; color: var(--text-muted); }
+  .tpane.active { display: block; }
+  .tpane div { padding: 1.5px 0; }
+  .tpane .ok { color: var(--success); }
+  .dots3 { display: inline-flex; gap: 3px; }
+  .dots3 i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+  .dots3 i:nth-child(2) { animation-delay: .2s; } .dots3 i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .25; } 40% { opacity: 1; } }
+  .think-ic { width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; background: rgba(92,185,123,.15); color: var(--success); flex: none; }
+  .think.active .think-ic { background: transparent; color: var(--accent); }
+  .think-meta { font-family: var(--font-mono); font-size: 9px; color: var(--text-faint); }
+  .think .replay { color: var(--text-faint); cursor: pointer; font-size: 10px; padding: 0 2px; }
+  .think .replay:hover { color: var(--text-secondary); }
+  .think-label.shimmer { background: linear-gradient(90deg, var(--text-muted) 25%, var(--text-primary) 50%, var(--text-muted) 75%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.4s linear infinite; }
+  @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .tstep { display: flex; gap: 8px; align-items: center; padding: 3px 5px; font-size: 10.5px; color: var(--text-secondary); border-radius: 4px; }
+  .tstep:hover { background: var(--bg-elevated); }
+  .tstep .tic { width: 13px; height: 13px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 7.5px; flex: none; }
+  .tic.done { background: rgba(92,185,123,.15); color: var(--success); }
+  .tstep .tdur { margin-left: auto; font-family: var(--font-mono); font-size: 9px; color: var(--text-faint); }
+  .tfile { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0 5px; }
+  .reason-text { font-size: 10.5px; color: var(--text-muted); line-height: 1.7; max-height: 46px; overflow: hidden; position: relative; cursor: pointer; }
+  .reason-text::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 18px; background: linear-gradient(transparent, var(--bg-surface)); }
+  .reason-text.open { max-height: none; } .reason-text.open::after { display: none; }
+  .sresult { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 10px; color: var(--text-secondary); }
+  .sresult .sfile { margin-left: auto; font-family: var(--font-mono); font-size: 9px; color: var(--text-faint); }
+  .mini-code { display: flex; gap: 10px; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 6px 8px; }
+  .mini-code .ln3 { color: var(--text-faint); user-select: none; }
+  .mini-code .kw { color: var(--accent); }
+  .thought-stream { font-size: 11px; color: var(--text-muted); line-height: 1.75; }
+  .thought-stream p { margin: 0; }
+  .thought-stream .tw { opacity: 0; transition: opacity .45s ease; }
+  .thought-stream .tw.show { opacity: 1; }
+
+  /* 03 streaming */
+  .stream { width: 100%; font-size: 11.5px; line-height: 1.75; }
+  .stream .isrc { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0 5px 0 2px; font-size: 9px; color: var(--text-secondary); vertical-align: 1px; margin: 0 1px; cursor: pointer; animation: win .25s ease-out; }
+  .stream .isrc:hover { border-color: var(--border); color: var(--text-primary); }
+  .stream .isrc .fav { width: 10px; height: 10px; border-radius: 3px; }
+  .stream .w { animation: win .18s ease-out; }
+  @keyframes win { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }
+  .stream .cursor-blink { display: inline-block; width: 6px; height: 12px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  .src-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .src { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 1px 8px 1px 3px; font-size: 9.5px; color: var(--text-secondary); cursor: pointer; }
+  .src:hover { border-color: var(--border); }
+  .src .fav { width: 14px; height: 14px; border-radius: 4px; }
+  .act-row { display: flex; gap: 8px; margin-top: 8px; color: var(--text-faint); font-size: 11px; }
+  .act-row span { cursor: pointer; } .act-row span:hover { color: var(--text-secondary); }
+  .followups { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; }
+  .followups .fu { display: flex; gap: 6px; align-items: center; color: var(--text-secondary); font-size: 10.5px; border-bottom: 1px solid var(--border-subtle); padding: 3px 0; cursor: pointer; }
+  .followups .fu:hover { color: var(--text-primary); }
+  .followups .fu .arrow { color: var(--text-faint); }
+
+  /* 04 approval + 05 expired */
+  .appr { width: 100%; max-width: 400px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); overflow: hidden; }
+  .appr-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; font-size: 11.5px; font-weight: 500; }
+  .appr-head .x { margin-left: auto; color: var(--text-faint); cursor: pointer; font-size: 10px; } .appr-head .x:hover { color: var(--text-primary); }
+  .appr-body { padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .opt { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+  .opt:hover { color: var(--text-primary); }
+  .opt .radio { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border-strong); flex: none; }
+  .opt.sel { color: var(--text-primary); } .opt.sel .radio { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--bg-elevated), inset 0 0 0 8px var(--accent); }
+  .appr-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border-subtle); }
+  .pager { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); }
+  .appr-foot .spacer { flex: 1; }
+
+  .exp { width: 100%; max-width: 400px; }
+  .exp-banner { border-radius: var(--r-sm) var(--r-sm) 0 0; padding: 5px 12px; font-size: 10px; display: flex; gap: 8px; align-items: center; background: rgba(232,168,76,.14); color: var(--warning); border: 1px solid rgba(232,168,76,.3); border-bottom: none; }
+  .exp-banner .why { color: var(--text-muted); margin-left: auto; }
+  .exp-card { border: 1px solid var(--border); border-radius: 0 0 var(--r-md) var(--r-md); background: var(--bg-elevated); padding: 10px 12px; }
+  .exp-card .t { font-size: 11.5px; }
+  .exp-card .d { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .exp-card .row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+  .exp-card .row .expires { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-right: auto; }
+  .exp-states { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+
+  /* 06 agent ask */
+  .ask { width: 100%; max-width: 400px; }
+  .ask-main { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); padding: 10px 12px; }
+  .ask-main .t { font-size: 11.5px; font-weight: 500; }
+  .ask-main .d { font-size: 10.5px; color: var(--text-muted); margin: 3px 0 8px; }
+  .ask-folds { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .ask-fold { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--text-faint); border: 1px dashed var(--border-subtle); border-radius: var(--r-sm); padding: 4px 8px; cursor: pointer; }
+  .ask-fold:hover { color: var(--text-secondary); border-color: var(--border); }
+
+  /* 07 tool chips */
+  .tools { width: 100%; max-width: 460px; }
+  .tools > .tools-head { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-secondary); cursor: pointer; padding: 3px 0; user-select: none; }
+  .tools > .tools-head .chev { font-size: 9px; color: var(--text-faint); transition: transform .15s; }
+  .tools.open > .tools-head .chev { transform: rotate(90deg); }
+  .tools-list { max-height: 0; overflow: hidden; opacity: 0; transform: translateY(-2px); transition: max-height .3s ease, opacity .25s ease, transform .25s ease, margin-top .3s ease; margin-top: 0; }
+  .tools.open .tools-list { max-height: 520px; opacity: 1; transform: none; margin-top: 6px; }
+  .tc { margin: 2px 0; }
+  .tc-row { display: flex; align-items: center; gap: 8px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 5px 9px; font-size: 10.5px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+  .tc-row:hover { border-color: var(--border); color: var(--text-primary); }
+  .tc-row .k { color: var(--text-muted); }
+  .tc-row .chip2 { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-primary); background: var(--bg-void); border-radius: 4px; padding: 0 6px; }
+  .tc-row .chev { margin-left: auto; font-size: 9px; color: var(--text-faint); transition: transform .15s; }
+  .tc.open .tc-row .chev { transform: rotate(90deg); }
+  .tc-body { max-height: 0; overflow: hidden; opacity: 0; padding: 0 9px 0 17px; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); transition: max-height .28s ease, opacity .22s ease, padding .28s ease; }
+  .tc.open .tc-body { max-height: 160px; opacity: 1; padding: 5px 9px 5px 17px; }
+  .tc-body .plus { color: var(--success); }
+  .diffchips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .diffchip { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary); background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 1px 7px; cursor: pointer; }
+  .diffchip:hover { border-color: var(--border); color: var(--text-primary); }
+  .diffchip .add { color: var(--success); } .diffchip .del { color: var(--error); }
+  .more-chip { color: var(--text-faint); border-style: dashed; }
+
+  /* 08 task rows */
+  .tasks { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 5px; }
+  .task { border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-elevated); }
+  .task-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; font-size: 10.5px; user-select: none; }
+  .task-row .st { width: 15px; height: 15px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 8.5px; flex: none; }
+  .st.done { background: rgba(92,185,123,.18); color: var(--success); }
+  .st.run { border: 1.5px solid var(--bg-active); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  .st.fail { background: rgba(232,92,92,.18); color: var(--error); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .task-row .meta2 { color: var(--text-muted); font-size: 9.5px; }
+  .task-row .badge2 { margin-left: auto; font-size: 9px; color: var(--text-muted); }
+  .task-row .badge2.ok { color: var(--success); }
+  .task-row .chev { font-size: 9px; color: var(--text-faint); transition: transform .15s; }
+  .task.open .chev { transform: rotate(90deg); }
+  .task-body { max-height: 0; overflow: hidden; opacity: 0; padding: 0 10px 0 33px; font-size: 9.5px; color: var(--text-muted); transition: max-height .28s ease, opacity .22s ease, padding .28s ease; }
+  .task.open .task-body { max-height: 120px; opacity: 1; padding: 0 10px 7px 33px; }
+  .task-body .line { display: flex; justify-content: space-between; padding: 1px 0; }
+
+  /* 09 task plan */
+  .plan { width: 100%; max-width: 460px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); overflow: hidden; }
+  .plan-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; font-size: 11.5px; font-weight: 500; }
+  .plan-head .statuslbl { margin-left: auto; font-size: 9px; color: var(--warning); border: 1px solid rgba(232,168,76,.35); border-radius: 999px; padding: 1px 7px; }
+  .plan-steps { padding: 2px 12px 8px; display: flex; flex-direction: column; }
+  .pstep { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: 10.5px; color: var(--text-secondary); }
+  .pstep .n { width: 14px; text-align: right; font-family: var(--font-mono); font-size: 9px; color: var(--text-faint); flex: none; }
+  .pstep .ic { width: 13px; text-align: center; flex: none; }
+  .pstep .r { margin-left: auto; font-size: 9px; color: var(--text-faint); font-family: var(--font-mono); }
+  .pstep.done .ic { color: var(--success); }
+  .pstep.done { color: var(--text-muted); }
+  .pstep.now { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 6px 8px; margin: 2px 0; color: var(--text-primary); }
+  .pstep.now .ask-row { display: flex; gap: 6px; margin-top: 6px; }
+  .plan-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border-subtle); font-size: 9.5px; color: var(--text-muted); }
+  .plan-foot .spacer { flex: 1; }
+
+  /* 10 chat */
+  .chatdemo { width: 100%; max-width: 420px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); overflow: hidden; }
+  .chat-tabs { display: flex; gap: 10px; padding: 8px 12px 0; border-bottom: 1px solid var(--border-subtle); }
+  .chat-tab { font-size: 10.5px; color: var(--text-muted); padding-bottom: 6px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .chat-tab.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .chat-tab .dots { margin-left: auto; }
+  .chat-msgs { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow-y: auto; }
+  .cmsg-user { align-self: flex-end; background: var(--bg-surface); border-radius: 9px; padding: 5px 10px; font-size: 10.5px; max-width: 85%; }
+  .cmsg-ai { font-size: 10.5px; color: var(--text-secondary); }
+  .cmsg-ai .who { font-size: 9.5px; color: var(--text-muted); display: flex; gap: 6px; align-items: center; margin-bottom: 2px; }
+  .cmsg-ai .who .dur { font-family: var(--font-mono); font-size: 8.5px; color: var(--text-faint); }
+  .chat-input2 { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border-subtle); }
+  .chat-input2 input { flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: var(--font-body); font-size: 10.5px; }
+  .chat-input2 .go { width: 20px; height: 20px; border-radius: 50%; border: none; background: var(--accent); color: var(--bg-deep); font-size: 10px; cursor: pointer; }
+
+  /* 11 prompt bar */
+  .prompt { width: 100%; max-width: 460px; position: relative; }
+  .prompt .menu { position: absolute; bottom: 44px; left: 0; right: 0; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--r-md); padding: 4px; display: none; z-index: 4; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .prompt .menu.show { display: block; }
+  .prompt .menu .mi { display: flex; gap: 8px; padding: 4px 8px; border-radius: var(--r-sm); cursor: pointer; font-size: 10.5px; }
+  .prompt .menu .mi:hover { background: var(--bg-hover); }
+  .prompt .menu .mi .k { font-family: var(--font-mono); color: var(--accent); }
+  .prompt .menu .mi .d { color: var(--text-muted); }
+  .pbox { border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--bg-surface); padding: 8px 10px; }
+  .pbox:focus-within { border-color: var(--border-strong); }
+  .pbox textarea { width: 100%; resize: none; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: var(--font-body); font-size: 11px; height: 18px; }
+  .pbox .prow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .pbox .prow .pico { color: var(--text-muted); font-size: 11px; padding: 2px 4px; border-radius: var(--r-sm); cursor: pointer; }
+  .pbox .prow .pico:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .pbox .prow .pico.rec { color: var(--error); }
+  .pbox .prow .pchip { border: 1px solid var(--border-subtle); border-radius: 999px; padding: 1px 8px; font-size: 9.5px; color: var(--text-secondary); cursor: pointer; }
+  .pbox .prow .pchip:hover { border-color: var(--border); color: var(--text-primary); }
+  .pbox .prow .send2 { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: none; background: var(--bg-active); color: var(--text-faint); font-size: 11px; }
+
+  /* 12 recommendation */
+  .rec { width: 100%; max-width: 400px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); padding: 10px 12px; }
+  .rec .t { font-size: 11.5px; font-weight: 500; }
+  .rec .d { font-size: 10.5px; color: var(--text-muted); margin: 3px 0 8px; }
+  .rec .d .lnk { color: var(--accent); cursor: pointer; }
+  .conf { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--text-muted); }
+  .conf .bars { display: flex; gap: 2px; }
+  .conf .bars i { width: 3px; height: 9px; border-radius: 1px; background: var(--success); }
+  .conf .bars i.off { background: var(--bg-active); }
+  .rec .actions { display: flex; gap: 6px; margin-top: 9px; justify-content: flex-end; }
+  .rec .alts { display: none; margin-top: 8px; border-top: 1px solid var(--border-subtle); padding-top: 7px; flex-direction: column; gap: 5px; }
+  .rec .alts.show { display: flex; }
+  .alt { display: flex; gap: 8px; align-items: center; font-size: 10px; color: var(--text-secondary); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 4px 8px; cursor: pointer; }
+  .alt:hover { border-color: var(--border); color: var(--text-primary); }
+  .alt .sig { margin-left: auto; font-size: 9px; color: var(--text-faint); }
+
+  /* 13 context cards */
+  .chunks { width: 100%; max-width: 440px; }
+  .chunks-head { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--text-secondary); margin-bottom: 6px; }
+  .chunks-head .n { border: 1px solid var(--border-subtle); border-radius: 999px; font-family: var(--font-mono); font-size: 9px; padding: 0 6px; color: var(--text-muted); }
+  .chunk { border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-elevated); margin-bottom: 5px; }
+  .chunk-head { display: flex; align-items: center; gap: 7px; padding: 5px 9px; font-size: 10px; color: var(--text-secondary); cursor: pointer; }
+  .chunk-head .sz { margin-left: auto; font-family: var(--font-mono); font-size: 8.5px; color: var(--text-faint); }
+  .chunk-body { max-height: 0; overflow: hidden; opacity: 0; padding: 0 9px; font-size: 10px; color: var(--text-muted); transition: max-height .28s ease, opacity .22s ease, padding .28s ease; }
+  .chunk.open .chunk-body { max-height: 160px; opacity: 1; padding: 0 9px 8px; }
+  .chunk .srcfile { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; border: 1px solid var(--border-subtle); border-radius: 4px; padding: 0 6px; font-family: var(--font-mono); font-size: 8.5px; color: var(--text-secondary); }
+
+  /* 14 diff table */
+  .dtable { width: 100%; }
+  .dtable .dh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border-subtle); font-size: 10.5px; }
+  .dtable .dh .hint { margin-left: auto; font-size: 9px; color: var(--text-faint); }
+  .dtable table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .dtable th { text-align: left; color: var(--text-muted); font-weight: 400; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; padding: 5px 10px; border-bottom: 1px solid var(--border-subtle); }
+  .dtable td { padding: 5px 10px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
+  .dtable tr.rm { background: rgba(232,92,92,.07); } .dtable tr.rm td { color: var(--error); }
+  .dtable tr.add { background: rgba(92,185,123,.07); } .dtable tr.add td { color: var(--success); }
+  .dtable tr.dropped td { opacity: .35; text-decoration: line-through; }
+  .dtable .cb { accent-color: var(--accent); width: 11px; height: 11px; cursor: pointer; }
+  .dtable .dfoot { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 9.5px; color: var(--text-muted); }
+  .dtable .dfoot .btn { margin-left: auto; }
+
+  /* 16 filter table */
+  .ftable { width: 100%; }
+  .ftable .chips2 { display: flex; gap: 5px; padding: 0 0 7px; flex-wrap: wrap; }
+  .ftable table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .ftable th { text-align: left; color: var(--text-muted); font-weight: 400; font-size: 9px; padding: 4px 8px; border-bottom: 1px solid var(--border-subtle); }
+  .ftable td { padding: 4px 8px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
+  .ftable tr.hidden { display: none; }
+  .spill { font-size: 8.5px; border-radius: 999px; padding: 0 6px; }
+  .spill.todo { background: rgba(232,168,76,.15); color: var(--warning); }
+  .spill.prog { background: rgba(92,158,232,.15); color: var(--info); }
+  .spill.done2 { background: rgba(92,185,123,.15); color: var(--success); }
+
+  /* 18 search */
+  .srch { width: 100%; max-width: 360px; }
+  .srch .box { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-void); padding: 6px 9px; }
+  .srch .box input { flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: var(--font-body); font-size: 10.5px; }
+  .srch .results { margin-top: 5px; display: flex; flex-direction: column; }
+  .srch .res { padding: 4px 9px; font-size: 10.5px; color: var(--text-secondary); border-radius: var(--r-sm); cursor: pointer; }
+  .srch .res:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .srch .empty { padding: 8px 9px; font-size: 10px; color: var(--text-faint); }
+
+  /* 19 flowchart */
+  .flow { position: relative; width: 100%; height: 190px; border-radius: var(--r-md); border: 1px solid var(--border-subtle); background-color: var(--bg-void); background-image: radial-gradient(var(--bg-active) 1px, transparent 1px); background-size: 14px 14px; overflow: hidden; }
+  .fnode { position: absolute; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--r-md); padding: 7px 11px; font-size: 10px; color: var(--text-secondary); cursor: pointer; }
+  .fnode.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .fnode .ftag { position: absolute; top: -8px; left: 8px; font-size: 7.5px; letter-spacing: .08em; text-transform: uppercase; background: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-muted); border-radius: 3px; padding: 0 4px; }
+  .fnode .frow { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+  .fnode .fchip { border: 1px solid var(--border-subtle); border-radius: 4px; padding: 0 5px; color: var(--text-primary); background: var(--bg-void); font-family: var(--font-mono); font-size: 9px; cursor: pointer; white-space: nowrap; }
+  .fnode .fchip:hover { border-color: var(--accent-dim); }
+  .flow > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* 20 insight */
+  .insight { width: 100%; max-width: 420px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); padding: 11px 12px; }
+  .insight .ih { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; }
+  .insight .ih .nav2 { margin-left: auto; display: flex; gap: 6px; color: var(--text-muted); }
+  .insight .ih .nav2 span { cursor: pointer; font-size: 13px; line-height: 1; } .insight .ih .nav2 span:hover { color: var(--text-primary); }
+  .insight .stmt { font-size: 10.5px; color: var(--text-secondary); margin: 6px 0 9px; min-height: 32px; }
+  .insight .stmt .neg { color: var(--error); } .insight .stmt .pos { color: var(--success); }
+  .insight .stats { display: flex; gap: 16px; font-size: 10px; }
+  .insight .stat .k2 { color: var(--text-muted); display: flex; align-items: center; gap: 5px; font-size: 9.5px; }
+  .insight .stat .v2 { font-family: var(--font-mono); font-size: 11px; }
+  .insight .chartbox { margin-top: 9px; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-void); padding: 6px 8px; }
+  .insight .chartbox .cb-head { display: flex; align-items: center; gap: 6px; font-size: 9px; color: var(--text-muted); }
+  .insight .chartbox .cb-head .snap { margin-left: auto; border: 1px solid var(--border-subtle); border-radius: 999px; padding: 0 6px; font-size: 8.5px; cursor: pointer; }
+  .insight .askchip { margin-top: 8px; }
+
+  /* 21 code block */
+  .codeblock { width: 100%; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-void); overflow: hidden; }
+  .codeblock .cb-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary); }
+  .codeblock .cb-head .copy { margin-left: auto; cursor: pointer; color: var(--text-muted); }
+  .codeblock .cb-head .copy:hover { color: var(--text-primary); }
+  .codeblock .cb-seg { display: flex; gap: 2px; }
+  .codeblock .cb-seg span { padding: 0 6px; border-radius: 3px; cursor: pointer; color: var(--text-muted); }
+  .codeblock .cb-seg span.on { background: var(--bg-active); color: var(--text-primary); }
+  .codeblock pre { margin: 0; padding: 8px 0; font-family: var(--font-mono); font-size: 10px; line-height: 1.7; color: var(--text-secondary); overflow-x: auto; }
+  .codeblock .ln2 { display: flex; }
+  .codeblock .ln2 .n2 { width: 26px; text-align: right; padding-right: 10px; color: var(--text-faint); flex: none; user-select: none; }
+  .codeblock .ln2 .c2 { white-space: pre; }
+  .codeblock .add2 { color: var(--success); background: rgba(92,185,123,.06); }
+  .codeblock .del2 { color: var(--error); background: rgba(232,92,92,.06); }
+  .codeblock .kw { color: var(--accent); } .codeblock .str { color: var(--success); }
+
+  /* 22 fine-tune */
+  .ftcard { width: 100%; max-width: 360px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); padding: 10px 12px; }
+  .ftcard .fth { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 500; }
+  .ftcard .fth .adj { margin-left: auto; color: var(--info); font-size: 9.5px; cursor: pointer; }
+  .ftcard .prev-wrap { display: flex; justify-content: center; align-items: center; padding: 16px 0; min-height: 90px; }
+  .ftcard .prev { background: linear-gradient(135deg, var(--accent-glow), rgba(92,158,232,.12)); border: 1px solid var(--accent-dim); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--accent-bright); transition: width .06s, height .06s, border-radius .06s; }
+  .ftctl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 4px; }
+  .ftctl label { font-size: 9px; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px; }
+  .ftctl input[type=range] { width: 100%; accent-color: var(--accent); height: 14px; }
+  .ftctl .val { color: var(--text-secondary); font-family: var(--font-mono); font-size: 9px; }
+
+  /* 23 selection */
+  .sel-demo { width: 100%; max-width: 460px; }
+  .sel-demo .para { font-size: 11px; color: var(--text-secondary); line-height: 1.7; cursor: text; }
+  .sel-demo .para mark { background: var(--accent-glow); color: var(--text-primary); border-radius: 2px; padding: 0 1px; }
+  .sel-toolbar { display: flex; align-items: center; gap: 5px; margin-top: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 6px; background: var(--bg-elevated); flex-wrap: wrap; }
+  .sel-toolbar .desc { flex: 1; border: none; background: transparent; outline: none; color: var(--text-primary); font-family: var(--font-body); font-size: 9.5px; min-width: 80px; padding: 0 6px; }
+  .sel-toolbar .tb { border: none; background: transparent; color: var(--text-secondary); font-size: 9.5px; cursor: pointer; border-radius: 999px; padding: 2px 8px; font-family: var(--font-body); }
+  .sel-toolbar .tb:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sel-result { margin-top: 7px; font-size: 10px; color: var(--text-muted); border-left: 2px solid var(--accent-dim); padding-left: 8px; display: none; }
+  .sel-result.show { display: block; }
+
+  /* 24 agent screen */
+  .screen-demo { width: 100%; max-width: 380px; }
+  .screen-frame { border-radius: var(--r-md); overflow: hidden; background: linear-gradient(160deg,#f76b46,#6b46c9 55%,#2a1f5e); padding: 14px 14px 8px; position: relative; transition: transform .2s; cursor: pointer; }
+  .screen-frame.zoom { transform: scale(1.015); }
+  .mini-window { background: #f4f1ec; border-radius: 6px 6px 0 0; box-shadow: 0 10px 30px rgba(0,0,0,.4); overflow: hidden; }
+  .mini-window .mw-bar { display: flex; align-items: center; gap: 4px; padding: 4px 7px; background: #e6e1d9; }
+  .mw-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .mw-tabs { display: flex; gap: 8px; padding: 4px 8px; font-size: 5.5px; color: #777; background: #faf8f5; border-bottom: 1px solid #eee; }
+  .mw-body { display: flex; height: 92px; }
+  .mw-side { width: 52px; background: #f1ede6; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+  .mw-side i { height: 4px; border-radius: 2px; background: #d9d2c6; }
+  .mw-main { flex: 1; padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .mw-main i { background: #e8e2d8; border-radius: 3px; min-height: 14px; }
+  .mw-main i:first-child { grid-column: 1 / -1; height: 26px; background: #f2c9a8; }
+  .dock { display: flex; justify-content: center; gap: 5px; padding: 7px 0 2px; }
+  .dock i { width: 9px; height: 9px; border-radius: 3px; background: rgba(255,255,255,.85); }
+  .screen-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 10px; color: var(--text-secondary); }
+  .screen-meta .seg { margin-left: auto; }
+  #screen-badge { position: absolute; top: 6px; right: 8px; font-size: 7.5px; color: var(--success); background: rgba(0,0,0,.45); border-radius: 999px; padding: 0 6px; }
+
+  /* 25 avatar */
+  .avatar-demo { display: flex; align-items: center; gap: 18px; width: 100%; }
+  .marble { border-radius: 50%; flex: none; box-shadow: inset 0 0 12px rgba(255,255,255,.25), 0 2px 8px rgba(0,0,0,.4); transition: background .2s; }
+  .marble-name { font-size: 11px; }
+  .marble-role { font-size: 9.5px; color: var(--text-muted); }
+  .avatar-demo .sizes { display: flex; align-items: flex-end; gap: 8px; }
+  .avatar-demo .sizes .marble { cursor: pointer; }
+  .avatar-side { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .avatar-side input { max-width: 150px; }
+
+  /* 26 credential */
+  .cred { width: 100%; max-width: 380px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); overflow: hidden; }
+  .cred .ch { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; font-size: 11.5px; font-weight: 500; }
+  .cred .ch .open { margin-left: auto; font-size: 9.5px; color: var(--info); cursor: pointer; }
+  .cred .cb { padding: 4px 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+  .cred label { font-size: 9px; color: var(--text-muted); display: flex; flex-direction: column; gap: 3px; }
+  .cred label .lrow { display: flex; } .cred label .lrow .hint2 { margin-left: auto; color: var(--text-faint); font-size: 8.5px; }
+  .cred label input { font-family: var(--font-mono); }
+  .cred .cf { display: flex; justify-content: flex-end; padding: 0 12px 10px; }
+  .cred .ok2 { color: var(--success); }
+
+  /* 27 automation */
+  .autom { width: 100%; max-width: 420px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elevated); padding: 10px 12px; }
+  .autom .label2 { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; }
+  .autom .sentence { font-size: 11px; color: var(--text-secondary); margin: 6px 0 2px; line-height: 1.9; }
+  .autom .tag2 { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 10px; color: var(--text-primary); background: var(--bg-void); cursor: pointer; }
+  .autom .tag2:hover { border-color: var(--accent-dim); }
+  .autom .tag2 .ico2 { font-size: 9px; }
+  .autom .drop { display: none; margin: 4px 0; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-surface); padding: 3px; }
+  .autom .drop.show { display: block; }
+  .autom .drop .di { padding: 3px 7px; border-radius: 3px; font-size: 10px; color: var(--text-secondary); cursor: pointer; display: flex; gap: 6px; }
+  .autom .drop .di:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .autom .foot2 { display: flex; justify-content: flex-end; margin-top: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M6 20v-4"/><path d="M12 20V10"/><path d="M18 20V4"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-thumb-up" viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-thumb-down" viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20"/><path d="m20.66 7-17.32 10"/><path d="m3.34 7 17.32 10"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Beautiful UI &mdash; component lab for Jelico</h1>
+      <div class="sub">All 26 components graded C or higher, rebuilt in Jelico's design tokens and fully interactive. Each demo mirrors the reviewed component at beautifului.dev (MIT). Click, toggle, type &mdash; everything responds.</div>
+    </div>
+    <div class="theme-toggle">
+      <button class="active" onclick="setTheme('dark', this)">Dark</button>
+      <button onclick="setTheme('light', this)">Light</button>
+    </div>
+  </header>
+
+  <div class="toc">
+    <a href="#g-chat">Chat thread</a>
+    <a href="#g-code">Code &amp; data</a>
+    <a href="#g-surfaces">Surfaces &amp; identity</a>
+  </div>
+
+  <h2 class="group" id="g-chat">Chat thread</h2>
+  <div class="grid">
+
+    <!-- 01 loading -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">01</span><span class="name">Loading State</span><span class="grade">A&minus;</span></div>
+      <div class="demo-desc">Pixel-grid loader with shimmer and elapsed time.</div>
+      <div class="stage" style="flex-direction:column;gap:12px">
+        <div class="loading-line">
+          <span class="loader" id="loader"></span>
+          <span>Churning</span>
+          <span class="el" id="loading-elapsed">0.0s</span>
+        </div>
+        <div class="seg" style="width:260px" id="loader-variants">
+          <button class="active" data-v="drive">Drive</button><button data-v="dots">Dots</button><button data-v="orbit">Orbit</button><button data-v="surfer">Surfer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 02 thinking -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">02</span><span class="name">Thinking</span><span class="grade">A</span></div>
+      <div class="demo-desc">What the model is mulling over &mdash; plain language, no internals.</div>
+      <div class="stage stretch">
+        <div class="think open" id="think-demo">
+          <div class="think-head" onclick="document.getElementById('think-demo').classList.toggle('open')">
+            <span class="think-ic" id="think-ic">&#10003;</span>
+            <span class="think-label" id="think-label">Thought for 4 seconds</span>
+            <span class="replay" onclick="event.stopPropagation(); replayThink()" title="Replay"><svg class="ic"><use href="#i-refresh"/></svg></span>
+            <span class="chev">&#9656;</span>
+          </div>
+          <div class="think-body">
+            <div class="thought-stream" id="thought-stream"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 03 streaming text -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">03</span><span class="name">Streaming Text</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Streamed answer with inline sources, actions and follow-ups.</div>
+      <div class="stage stretch" style="align-items:flex-start">
+        <div class="stream">
+          <div class="stream-body" id="stream-text"></div>
+          <div class="act-row" id="stream-actions" style="opacity:0">
+            <span title="Copy"><svg class="ic"><use href="#i-copy"/></svg></span><span title="Regenerate" onclick="replayStream()"><svg class="ic"><use href="#i-refresh"/></svg></span><span title="Good"><svg class="ic"><use href="#i-thumb-up"/></svg></span><span title="Bad"><svg class="ic"><use href="#i-thumb-down"/></svg></span>
+            <span class="stream-note" id="stream-note" style="margin-left:6px"></span>
+          </div>
+          <div class="followups" id="stream-followups" style="opacity:0">
+            <div class="fu" onclick="this.style.color='var(--accent)'"><span class="arrow">&#8627;</span> Which flavors sell best in winter</div>
+            <div class="fu" onclick="this.style.color='var(--accent)'"><span class="arrow">&#8627;</span> Compare gelato and soft serve margins</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 04 approval -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">04</span><span class="name">Approval Card</span><span class="grade">A&minus;</span></div>
+      <div class="demo-desc">Human-in-the-loop questions before acting.</div>
+      <div class="stage">
+        <div class="appr">
+          <div class="appr-head">How many flavors should we launch?<span class="x" onclick="this.closest('.appr').style.opacity=.4">&#10005;</span></div>
+          <div class="appr-body" id="appr-opts">
+            <div class="opt" onclick="pickOpt(this)"><span class="radio"></span> Three (core line)</div>
+            <div class="opt" onclick="pickOpt(this)"><span class="radio"></span> Five (full case)</div>
+            <div class="opt" onclick="pickOpt(this)"><span class="radio"></span> Just one hero</div>
+            <input class="field" placeholder="Something else..." style="margin-top:5px;font-size:10px">
+          </div>
+          <div class="appr-foot">
+            <span class="pager" id="appr-pager">1 / 3</span>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost" onclick="this.closest('.appr').style.opacity=.4">Skip</button>
+            <button class="btn btn-accent" id="appr-continue" disabled onclick="apprNext()">Continue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 05 expired approval -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">05</span><span class="name">Expired Approval</span><span class="grade">A&minus;</span></div>
+      <div class="demo-desc">An unanswered request lapses with one way forward.</div>
+      <div class="stage" style="flex-direction:column;gap:6px">
+        <div class="exp">
+          <div class="exp-banner" id="exp-banner"><span><svg class="ic"><use href="#i-clock"/></svg></span><span id="exp-state">Waiting</span><span class="why">Nobody answered in time</span></div>
+          <div class="exp-card">
+            <div class="t">Send the restock order to Polar Freezer Co.?</div>
+            <div class="d">12 tubs pistachio, 8 salted caramel &middot; $486.00</div>
+            <div class="row">
+              <span class="expires" id="exp-msg">Expires in 0:12</span>
+              <button class="btn btn-ghost" id="exp-decline" onclick="this.textContent='Declined'; this.disabled=true">Decline</button>
+              <button class="btn btn-accent" id="exp-approve" onclick="this.textContent='Approved &#10003;'; this.disabled=true; document.getElementById('exp-state').textContent='Approved'; document.getElementById('exp-banner').style.cssText='background:rgba(92,185,123,.14);color:var(--success);border-color:rgba(92,185,123,.3)'">Approve</button>
+            </div>
+          </div>
+          <div class="exp-states" id="exp-states">
+            <button class="chip" onclick="setExp(this,'Waiting')">Waiting</button>
+            <button class="chip" onclick="setExp(this,'Expired')">Expired</button>
+            <button class="chip" onclick="setExp(this,'Timed out')">Timed out</button>
+            <button class="chip" onclick="setExp(this,'Failed')">Failed</button>
+            <button class="chip" onclick="setExp(this,'Approved')">Approved</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 06 agent ask -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">06</span><span class="name">Agent Ask</span><span class="grade">B+</span></div>
+      <div class="demo-desc">The agent asks for one thing; the rest wait behind it.</div>
+      <div class="stage">
+        <div class="ask">
+          <div class="ask-main" id="ask-main">
+            <div class="t" id="ask-title">Let Jelico check shop payouts</div>
+            <div class="d" id="ask-desc">Three shops asked about late payouts in #ops this week. Jelico can't see Stripe yet.</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-accent" onclick="askDecide(this, 'Connected Stripe &#10003;')">Connect Stripe</button>
+              <button class="btn btn-ghost" onclick="askDecide(this, 'Not now')">Not now</button>
+            </div>
+          </div>
+          <div class="ask-folds" id="ask-folds">
+            <div class="ask-fold" onclick="bringForward(this)">Bring forward: Let Jelico file freezer repairs <span style="margin-left:auto">&#9662;</span></div>
+            <div class="ask-fold" onclick="bringForward(this)">Bring forward: Let Jelico read the supplier inbox <span style="margin-left:auto">&#9662;</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 07 tool chips -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">07</span><span class="name">Tool Chips</span><span class="grade">A</span></div>
+      <div class="demo-desc">Every action the agent took &mdash; calls, edits, commands, diffs.</div>
+      <div class="stage">
+        <div class="tools open" id="tools-demo">
+          <div class="tools-head" onclick="document.getElementById('tools-demo').classList.toggle('open')"><span class="chev">&#9656;</span> 4 tool calls, 2 messages</div>
+          <div class="tools-list">
+            <div class="tc">
+              <div class="tc-row" onclick="this.parentElement.classList.toggle('open')"><span class="k"><svg class="ic"><use href="#i-search"/></svg></span><span>Searched 4 files</span><span class="chip2">sidebar-conversation-status</span><span class="chev">&#9656;</span></div>
+              <div class="tc-body">src/styles/globals.css:214<br>src/components/Layout/Sidebar.tsx:251<br>src/lib/conversationSidebarStatus.ts:18</div>
+            </div>
+            <div class="tc">
+              <div class="tc-row" onclick="this.parentElement.classList.toggle('open')"><span class="k"><svg class="ic"><use href="#i-pencil"/></svg></span><span>Write 204 lines</span><span class="chip2">ChurnSchedule.tsx</span><span class="chev">&#9656;</span></div>
+              <div class="tc-body"><span class="plus">+ const windows = slots.filter((s) =&gt; s.temp &lt;= -12)</span><br><span class="plus">+ return schedule(windows, { hero: "pistachio" })</span></div>
+            </div>
+            <div class="tc">
+              <div class="tc-row" onclick="this.parentElement.classList.toggle('open')"><span class="k">&#62;_</span><span>Rebuild and verify</span><span class="chip2">npm run freeze</span><span class="chev">&#9656;</span></div>
+              <div class="tc-body"><span style="color:var(--success)">&#10003; built in 1.2s</span><br><span style="color:var(--success)">&#10003; 34 checks passed</span></div>
+            </div>
+            <div class="tc">
+              <div class="tc-row" onclick="this.parentElement.classList.toggle('open')"><span class="k"><svg class="ic"><use href="#i-image"/></svg></span><span>Read image</span><span class="chip2">flavor-chart.png</span><span class="chev">&#9656;</span></div>
+              <div class="tc-body">1280 &times; 720 &middot; line chart, three summers.<br>Mint chip trends up 12% through July.</div>
+            </div>
+            <div class="diffchips">
+              <span class="diffchip">flavors.css <span class="add">+13</span></span>
+              <span class="diffchip">ChurnSchedule.tsx <span class="add">+74</span> <span class="del">&minus;41</span></span>
+              <span class="diffchip">menu.ts <span class="add">+8</span> <span class="del">&minus;2</span></span>
+              <span class="diffchip more-chip">+2 more</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 08 task rows -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">08</span><span class="name">Task Rows</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Live agent task status &mdash; running, failed, completed.</div>
+      <div class="stage">
+        <div class="tasks">
+          <div class="task open">
+            <div class="task-row" onclick="this.parentElement.classList.toggle('open')"><span class="st done">&#10003;</span><span>Verified vendor records</span><span class="meta2">12 suppliers</span><span class="badge2 ok">Completed</span><span class="chev">&#9656;</span></div>
+            <div class="task-body"><div class="line"><span>Matched tax and contact IDs</span><span>12/12</span></div><div class="line"><span>Flagged stale records</span><span>0</span></div></div>
+          </div>
+          <div class="task">
+            <div class="task-row" onclick="this.parentElement.classList.toggle('open')"><span class="st run"></span><span>Build reorder task list</span><span class="meta2">7 SKUs</span><span class="chev">&#9656;</span></div>
+            <div class="task-body"><div class="line"><span>Reading POS export</span><span>3 files</span></div><div class="line"><span>Scoring stockout risk</span><span>68%</span></div></div>
+          </div>
+          <div class="task">
+            <div class="task-row" onclick="this.parentElement.classList.toggle('open')"><span class="st fail">!</span><span>Draft supplier emails</span><span class="meta2">2 messages</span><span class="badge2" style="color:var(--error)">Failed</span><span class="chev">&#9656;</span></div>
+            <div class="task-body"><div class="line"><span>SMTP timeout after 30s</span><span style="color:var(--error)">retry?</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 09 task plan -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">09</span><span class="name">Task Plan</span><span class="grade">B</span></div>
+      <div class="demo-desc">Approve a plan, then watch the same card run it.</div>
+      <div class="stage">
+        <div class="plan">
+          <div class="plan-head">Restock pistachio for the weekend<span class="statuslbl" id="plan-lbl">Waiting for you</span></div>
+          <div class="plan-steps" id="plan-steps">
+            <div class="pstep done"><span class="n">1</span><span class="ic">&#10003;</span><span>Pull last summer's pistachio sales</span><span class="r">1,284 tubs</span></div>
+            <div class="pstep done"><span class="n">2</span><span class="ic">&#10003;</span><span>Compare scoop-shop weekends</span><span class="r">6 shops</span></div>
+            <div class="pstep done"><span class="n">3</span><span class="ic">&#10003;</span><span>Draft the restock order</span><span class="r">38 tubs</span></div>
+            <div class="pstep now" id="plan-now">
+              <span class="n">4</span><span class="ic" style="color:var(--warning)">&#9679;</span>
+              <div style="flex:1">Send order to Frostline Supply
+                <div style="font-size:9.5px;color:var(--text-muted);margin-top:1px">Send 38 tubs of pistachio? They bill on delivery.</div>
+                <div class="ask-row"><button class="btn btn-accent" onclick="approveStep(this)">Approve</button><button class="btn btn-ghost" onclick="skipStep(this)">Skip</button></div>
+              </div>
+            </div>
+            <div class="pstep"><span class="n">5</span><span class="ic">&#9675;</span><span>Post summary to #ops</span></div>
+          </div>
+          <div class="plan-foot"><span id="plan-foot-txt">Paused on step 4</span><span class="spacer"></span><button class="btn btn-ghost">&#9632; Stop</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10 chat -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">10</span><span class="name">Chat</span><span class="grade">B&minus;</span></div>
+      <div class="demo-desc">Tabbed chat panel with reasoning replies and a composer.</div>
+      <div class="stage">
+        <div class="chatdemo">
+          <div class="chat-tabs">
+            <span class="chat-tab active" onclick="chatTab(this,'flavors')">Flavors</span>
+            <span class="chat-tab" onclick="chatTab(this,'suppliers')">Suppliers</span>
+          </div>
+          <div class="chat-msgs" id="chat-msgs">
+            <div class="cmsg-user">Compare mint chip to last summer</div>
+            <div class="cmsg-ai"><div class="who">Sales History <span class="dur">Flavor Data for 4s</span></div>Pulled 3 summers of mint chip sales for comparison.</div>
+            <div class="cmsg-ai"><div class="who">Comparison <span class="dur">Trend Detection for 2s</span></div>Mint chip is up 12% with stronger weekend peaks.</div>
+          </div>
+          <div class="chat-input2"><input id="chat-in" placeholder="Prompt or tag a flavor with @" onkeydown="if(event.key==='Enter')chatSend()"><button class="go" onclick="chatSend()">&#8593;</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 11 prompt bar -->
+    <div class="demo wide">
+      <div class="demo-head"><span class="num">11</span><span class="name">Prompt Bar</span><span class="grade">A&minus;</span></div>
+      <div class="demo-desc">Composer with @ sources, / commands, model picker and dictation.</div>
+      <div class="stage">
+        <div class="prompt">
+          <div class="menu" id="cmd-menu">
+            <div class="mi" onclick="insertCmd('/compare')"><span class="k">/compare</span><span class="d">Flavor vs. last summer</span></div>
+            <div class="mi" onclick="insertCmd('/churn-plan')"><span class="k">/churn-plan</span><span class="d">Draft a churn schedule</span></div>
+            <div class="mi" onclick="insertCmd('/restock')"><span class="k">/restock</span><span class="d">Build a reorder list</span></div>
+            <div class="mi" onclick="insertCmd('/draft-email')"><span class="k">/draft-email</span><span class="d">Write a supplier email</span></div>
+            <div class="mi" onclick="insertCmd('/summarize')"><span class="k">/summarize</span><span class="d">Digest the thread so far</span></div>
+          </div>
+          <div class="pbox">
+            <div id="attach-row" style="display:none;gap:4px;margin-bottom:4px">
+              <span class="pchip" style="display:inline-flex;gap:5px;align-items:center">Sidebar.tsx <span style="cursor:pointer;color:var(--text-muted)" onclick="removeAttach()">&#10005;</span></span>
+            </div>
+            <textarea id="prompt-ta" rows="1" placeholder="Harp anything, / for commands, @ for sources"></textarea>
+            <div class="prow">
+              <span class="pico" title="Attach files" onclick="attachDemo()"><svg class="ic"><use href="#i-paperclip"/></svg></span>
+              <span class="pico" title="Slash commands" onclick="toggleMenu('/')">/</span>
+              <span class="pchip" id="model-chip" onclick="cycleModel()">SubQ 1</span>
+              <span class="pchip" onclick="this.textContent = this.textContent === 'Auto' ? 'Plan' : this.textContent === 'Plan' ? 'Full execute' : 'Auto'">Auto</span>
+              <button class="send2" id="prompt-send" style="margin-left:auto;background:var(--accent);color:var(--bg-deep)" onclick="promptSend()">&#8593;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12 recommendation -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">12</span><span class="name">Recommendation Card</span><span class="grade">B</span></div>
+      <div class="demo-desc">Agent suggestion with a confidence meter and actions.</div>
+      <div class="stage">
+        <div class="rec" id="rec">
+          <div class="t">Want me to place this restock order?</div>
+          <div class="d">Reorder waffle cones from <span class="lnk"><span class="bdot" style="background:var(--warning)"></span> Cone King</span> with lead time <span style="color:var(--success)">7 days</span></div>
+          <div class="conf"><span class="bars"><i></i><i></i><i></i><i class="off"></i><i class="off"></i></span> High confidence</div>
+          <div class="actions">
+            <button class="btn btn-ghost" onclick="document.getElementById('alts').classList.toggle('show')">Alternatives</button>
+            <button class="btn btn-accent" onclick="acceptRec(this)">Accept</button>
+          </div>
+          <div class="alts" id="alts">
+            <div class="alt">Switch to Vanilla Madagascar<span class="sig">Needs review</span></div>
+            <div class="alt">Full restock across every SKU<span class="sig">No signal</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 13 context cards -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">13</span><span class="name">Context Cards</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Retrieved knowledge chunks with their sources.</div>
+      <div class="stage" style="align-items:flex-start">
+        <div class="chunks">
+          <div class="chunks-head">All chunks <span class="n">32</span></div>
+          <div class="chunk open">
+            <div class="chunk-head" onclick="this.parentElement.classList.toggle('open')"><span>&#8801;</span> Vendor onboarding rule <span class="sz">290 characters</span></div>
+            <div class="chunk-body">Cold-chain certification must be verified before a new dairy can be added to the reorder workflow.
+              <div><span class="srcfile"><svg class="ic"><use href="#i-file"/></svg> Dairy Onboarding SOP.pdf</span></div>
+            </div>
+          </div>
+          <div class="chunk">
+            <div class="chunk-head" onclick="this.parentElement.classList.toggle('open')"><span>&#8801;</span> Seasonal demand row <span class="sz">1,250 characters</span></div>
+            <div class="chunk-body">Q4 velocity table: pistachio +18%, vanilla +6%, rocky road &minus;11%; retire flavors below 40 scoops weekly.
+              <div><span class="srcfile"><svg class="ic"><use href="#i-chart"/></svg> Sales Velocity Export.csv</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <h2 class="group" id="g-code">Code &amp; data</h2>
+  <div class="grid">
+
+    <!-- 14 diff table -->
+    <div class="demo wide">
+      <div class="demo-head"><span class="num">14</span><span class="name">Diff Table</span><span class="grade">B+</span></div>
+      <div class="demo-desc">AI-proposed edits sweeping through tabular data.</div>
+      <div class="stage stretch">
+        <div class="dtable cardbox">
+          <div class="dh"><span><svg class="ic"><use href="#i-pencil"/></svg></span> Proposed menu cleanup <span class="hint">Click changed rows to toggle</span></div>
+          <table>
+            <thead><tr><th></th><th>Flavor</th><th>Category</th><th>Supplier</th></tr></thead>
+            <tbody id="diff-rows">
+              <tr class="rm"><td><input class="cb" type="checkbox" checked onchange="diffCount()"></td><td>Rocky Road</td><td>Classic</td><td>aurora-scoops</td></tr>
+              <tr class="rm"><td><input class="cb" type="checkbox" checked onchange="diffCount()"></td><td>Bubblegum</td><td>Retro</td><td>kumo-creamery</td></tr>
+              <tr><td></td><td>Mint Chip</td><td>Classic</td><td>maple-orbit</td></tr>
+              <tr class="add"><td><input class="cb" type="checkbox" checked onchange="diffCount()"></td><td>Pistachio</td><td>Seasonal</td><td>maple-orbit</td></tr>
+            </tbody>
+          </table>
+          <div class="dfoot"><span id="diff-summary">2 removals &middot; 1 addition</span><button class="btn btn-accent" id="diff-apply" onclick="applyDiff()">Apply 3 changes</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 16 filter table -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">16</span><span class="name">Filter Table</span><span class="grade">C</span></div>
+      <div class="demo-desc">Status chips that reorganize live data.</div>
+      <div class="stage stretch">
+        <div class="ftable">
+          <div class="chips2" id="filter-chips">
+            <button class="chip on" data-f="all">All 5</button>
+            <button class="chip" data-f="todo">To do 2</button>
+            <button class="chip" data-f="prog">In Progress 2</button>
+            <button class="chip" data-f="done">Completed 1</button>
+          </div>
+          <table>
+            <thead><tr><th>Task name</th><th>Date</th><th>Status</th><th>Advisor</th></tr></thead>
+            <tbody id="filter-body">
+              <tr data-s="todo"><td>Restock mango sorbet</td><td>Dec 03</td><td><span class="spill todo">To do</span></td><td>Mango Moon</td></tr>
+              <tr data-s="prog"><td>Churn black sesame</td><td>Sep 22</td><td><span class="spill prog">In Progress</span></td><td>Kumo Creamery</td></tr>
+              <tr data-s="todo"><td>Print summer menu</td><td>Jan 02</td><td><span class="spill todo">To do</span></td><td>Coral Coast</td></tr>
+              <tr data-s="prog"><td>Taste-test batch 42</td><td>Nov 08</td><td><span class="spill prog">In Progress</span></td><td>Maple Orbit</td></tr>
+              <tr data-s="done"><td>Order waffle cones</td><td>Apr 14</td><td><span class="spill done2">Completed</span></td><td>Aurora Scoops</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 18 search -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">18</span><span class="name">Search</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Command search with live filtering and an empty state.</div>
+      <div class="stage stretch" style="align-items:flex-start">
+        <div class="srch">
+          <div class="box"><svg class="ic"><use href="#i-search"/></svg><input id="srch-in" placeholder="Search flavors..." oninput="srchFilter()"><span style="color:var(--text-faint);cursor:pointer" onclick="clearSrch()">&#10005;</span></div>
+          <div class="results" id="srch-results">
+            <div class="res">Forecast summer demand</div>
+            <div class="res">Find waffle cone suppliers</div>
+            <div class="res">Compare seasonal flavors</div>
+            <div class="res">Draft flavor launch plan</div>
+            <div class="res">Check cold-chain status</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 20 insight cards -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">20</span><span class="name">Insight Cards</span><span class="grade">C</span></div>
+      <div class="demo-desc">Paged agent insights with live charts.</div>
+      <div class="stage">
+        <div class="insight">
+          <div class="ih">Insights <span style="color:var(--text-faint);font-family:var(--font-mono);font-size:9px">3</span><span class="nav2"><span onclick="insightNav(-1)">&#8249;</span><span onclick="insightNav(1)">&#8250;</span></span></div>
+          <div class="stmt" id="insight-stmt">The worst performer in your <b>@Creamery</b> is Rocky Road &mdash; down <span class="neg">-6%</span> or <span class="neg">-$2,453.44</span>.</div>
+          <div class="stats">
+            <div class="stat"><div class="k2"><span style="width:6px;height:6px;border-radius:50%;background:var(--warning)"></span>Mint Chip</div><div class="v2" style="color:var(--error)">-4.41%</div><div class="v2" style="color:var(--error);font-size:9px">-$2,377.66</div></div>
+            <div class="stat"><div class="k2"><span style="width:6px;height:6px;border-radius:50%;background:var(--info)"></span>Pistachio</div><div class="v2" style="color:var(--success)">+1.15%</div><div class="v2" style="color:var(--success);font-size:9px">+$617.22</div></div>
+          </div>
+          <div class="chartbox">
+            <div class="cb-head">Trend snapshot <span class="snap" onclick="this.textContent = this.textContent === 'Snapshot' ? 'Live' : 'Snapshot'">Snapshot</span></div>
+            <svg viewBox="0 0 340 48" preserveAspectRatio="none" style="width:100%;height:44px">
+              <polyline points="0,16 30,14 60,18 90,12 120,20 150,15 180,22 210,17 240,12 270,18 300,14 340,16" fill="none" stroke="var(--info)" stroke-width="1.5"/>
+              <polyline points="0,36 30,34 60,37 90,32 120,38 150,33 180,40 210,35 240,41 270,38 300,42 340,44" fill="none" stroke="var(--warning)" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <button class="chip askchip" onclick="this.textContent = 'Rebalancing queued \u2713'">Should I rebalance flavors?</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 21 code block -->
+    <div class="demo wide">
+      <div class="demo-head"><span class="num">21</span><span class="name">Code Block</span><span class="grade">A&minus;</span></div>
+      <div class="demo-desc">A line-numbered listing and a unified diff.</div>
+      <div class="stage stretch">
+        <div class="codeblock">
+          <div class="cb-head">churn.ts
+            <span class="cb-seg"><span class="on" onclick="codeView(this,'code')">Code</span><span onclick="codeView(this,'diff')">Diff</span></span>
+            <span class="copy" onclick="this.textContent = 'Copied \u2713'">Copy</span>
+          </div>
+          <pre id="code-pane"></pre>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <h2 class="group" id="g-surfaces">Surfaces &amp; identity</h2>
+  <div class="grid">
+
+    <!-- 17 sidebar nav -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">17</span><span class="name">Sidebar Nav</span><span class="grade">B</span></div>
+      <div class="demo-desc">Collapsible navigation with gliding hover states.</div>
+      <div class="stage stretch">
+        <div class="cardbox" style="max-width:230px;margin:0 auto;padding:8px">
+          <div class="nav-demo-head" style="display:flex;align-items:center;gap:7px;padding:4px 6px 8px;font-size:11px;font-weight:500">&#9673; Creamery Ops <span style="margin-left:auto;color:var(--text-faint);cursor:pointer"><svg class="ic"><use href="#i-panel"/></svg></span></div>
+          <div class="nav-item" onclick="navPick(this)" style="display:flex;gap:8px;padding:4px 8px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px"><svg class="ic"><use href="#i-pencil"/></svg> New chat</div>
+          <div class="nav-item" onclick="navPick(this)" style="display:flex;gap:8px;padding:4px 8px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+          <div class="nav-item" onclick="navPick(this)" style="display:flex;gap:8px;padding:4px 8px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px"><svg class="ic"><use href="#i-users"/></svg> Invite users <span style="margin-left:auto;color:var(--text-faint)">3/10</span></div>
+          <div class="nav-collapse" onclick="navCollapse(this)" style="display:flex;gap:6px;padding:6px 8px 3px;font-size:9.5px;color:var(--text-muted);cursor:pointer;user-select:none"><span class="cv">&#9662;</span> Chats <span style="margin-left:auto"><svg class="ic"><use href="#i-search"/></svg></span></div>
+          <div id="nav-chats">
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Supplier records</div>
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Urgent to-dos this morning</div>
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Flavor page ticket</div>
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Workload summary</div>
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Off-board a supplier</div>
+            <div class="nav-item" onclick="navPick(this)" style="padding:3px 8px 3px 20px;border-radius:6px;color:var(--text-secondary);cursor:pointer;font-size:10.5px">Batch restock function</div>
+          </div>
+          <button class="btn" style="width:100%;margin-top:8px" onclick="this.textContent = this.textContent === 'Upgrade' ? 'Upgraded \u2713' : 'Upgrade'">Upgrade</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 19 flowchart -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">19</span><span class="name">Flowchart</span><span class="grade">C</span></div>
+      <div class="demo-desc">Workflow trigger and condition steps on a dotted canvas.</div>
+      <div class="stage stretch">
+        <div class="flow">
+          <svg><line x1="50%" y1="56" x2="50%" y2="98" stroke="var(--border)" stroke-dasharray="3 3"/></svg>
+          <div class="fnode" style="left:50%;top:12px;transform:translateX(-50%)" onclick="flowSelect(this)"><span class="ftag">Trigger</span><div class="frow"><svg class="ic"><use href="#i-zap"/></svg> New order created</div></div>
+          <div class="fnode" style="left:50%;top:98px;transform:translateX(-50%)" onclick="flowSelect(this)"><span class="ftag">If / Else</span>
+            <div class="frow">If <span class="fchip" onclick="cycleChip(this,['order flavor','order topping','order size'])">order flavor</span> is <span class="fchip" onclick="cycleChip(this,['Rocky Road','Mint Chip','Pistachio'])">Rocky Road</span></div>
+            <div class="frow" style="margin-top:4px">and <span class="fchip" onclick="cycleChip(this,['order topping','order flavor'])">order topping</span> is <span class="fchip" onclick="cycleChip(this,['brittle crunch','fudge swirl','no topping'])">brittle crunch</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 22 fine-tune -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">22</span><span class="name">Fine-tune Card</span><span class="grade">C</span></div>
+      <div class="demo-desc">The agent adjusts design properties in an inspector.</div>
+      <div class="stage">
+        <div class="ftcard">
+          <div class="fth">Flavor card <span class="adj" onclick="this.textContent = this.textContent === 'Adjust' ? 'Done' : 'Adjust'">Adjust</span></div>
+          <div class="prev-wrap"><div class="prev" id="ft-prev" style="width:180px;height:64px;border-radius:12px;opacity:1">Pistachio</div></div>
+          <div class="seg" style="margin-bottom:6px">
+            <button class="active" onclick="ftLayout(this)">&#9634;&#9634;&#9634;</button>
+            <button onclick="ftLayout(this)">&#9634;<br>&#9634;</button>
+            <button onclick="ftLayout(this)">&#9634;&#9634;</button>
+          </div>
+          <div class="ftctl">
+            <label>W <span class="val" id="ft-w-v">180</span><input type="range" id="ft-w" min="80" max="320" value="180" oninput="ftApply()"></label>
+            <label>H <span class="val" id="ft-h-v">64</span><input type="range" id="ft-h" min="40" max="160" value="64" oninput="ftApply()"></label>
+            <label>Radius <span class="val" id="ft-r-v">12</span><input type="range" id="ft-r" min="0" max="40" value="12" oninput="ftApply()"></label>
+            <label>Opacity <span class="val" id="ft-o-v">100</span><input type="range" id="ft-o" min="20" max="100" value="100" oninput="ftApply()"></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 23 selection actions -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">23</span><span class="name">Selection Actions</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Highlight a passage and hand it to the agent.</div>
+      <div class="stage stretch">
+        <div class="sel-demo">
+          <div class="para" id="sel-para">
+            <mark>Pistachio holds the top slot all weekend.</mark> Churn it first thing Saturday so the batch has time to firm up before the afternoon rush.
+          </div>
+          <div class="sel-toolbar">
+            <input class="desc" placeholder="Describe edits">
+            <button class="tb" onclick="selAct('Explained','It ranks #1 by weekend revenue, so it needs churning first.')">Explain</button>
+            <button class="tb" onclick="selAct('Improved','Churn pistachio first on Saturday - it leads weekend sales, and the batch needs time to firm up before the rush.')">Improve</button>
+            <button class="tb" onclick="selAct('Shortened','Churn pistachio first - it tops weekend sales and needs time to firm up.')">Shorten</button>
+            <button class="tb" onclick="selAct('Tone: concise','Churn pistachio early Saturday; it sells best and needs firming time.')">Tone</button>
+            <button class="tb" onclick="selAct('Grammar fixed','Pistachio holds the top slot all weekend; churn it first thing Saturday so the batch firms up before the rush.')">Grammar</button>
+          </div>
+          <div class="sel-result" id="sel-result"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 24 agent screen -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">24</span><span class="name">Agent Screen</span><span class="grade">B</span></div>
+      <div class="demo-desc">Watch an agent's screen - open, teach a task, record.</div>
+      <div class="stage">
+        <div class="screen-demo">
+          <div class="screen-frame" id="screen-frame" onclick="document.getElementById('screen-frame').classList.toggle('zoom')">
+            <span id="screen-badge">&#9679; Working</span>
+            <div class="mini-window">
+              <div class="mw-bar"><span class="mw-dot" style="background:#f26d5b"></span><span class="mw-dot" style="background:#f2b04c"></span><span class="mw-dot" style="background:#5cb97b"></span></div>
+              <div class="mw-tabs"><span>May 7, 2024</span><span>Library</span><span>Photos</span><span>Focus</span><span>Agents</span></div>
+              <div class="mw-body">
+                <div class="mw-side"><i></i><i style="width:70%"></i><i></i><i style="width:50%"></i><i></i><i style="width:80%"></i><i></i></div>
+                <div class="mw-main"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+            <div class="dock"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="screen-meta">Agent's screen
+            <div class="seg"><button class="active" onclick="screenState(this,'Working')">Working</button><button onclick="screenState(this,'Loading')">Loading</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 25 agent avatar -->
+    <div class="demo wide">
+      <div class="demo-head"><span class="num">25</span><span class="name">Agent Avatar</span><span class="grade">B</span></div>
+      <div class="demo-desc">A glass marble grown from the agent's name.</div>
+      <div class="stage stretch">
+        <div class="avatar-demo">
+          <div class="sizes">
+            <div class="marble" data-size="28" style="width:28px;height:28px" onclick="setMarbleSize(this)"></div>
+            <div class="marble" data-size="44" style="width:44px;height:44px" onclick="setMarbleSize(this)"></div>
+            <div class="marble" id="marble-main" style="width:104px;height:104px" onclick="shuffleMarble()"></div>
+          </div>
+          <div class="avatar-side">
+            <div><div class="marble-name" id="marble-name">Scoop Ops</div><div class="marble-role" id="marble-role">Idle &middot; watching the shop</div></div>
+            <input class="field" id="marble-input" value="Scoop Ops" oninput="renderMarbles()">
+            <div style="display:flex;gap:6px">
+              <button class="btn" onclick="shuffleMarble()">&#10022; Shuffle</button>
+              <button class="btn btn-ghost" onclick="document.getElementById('marble-input').value='Flavor Lab'; renderMarbles()">Flavor Lab</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 26 credential setup -->
+    <div class="demo">
+      <div class="demo-head"><span class="num">26</span><span class="name">Credential Setup</span><span class="grade">B+</span></div>
+      <div class="demo-desc">Paste two keys in any order, then connect.</div>
+      <div class="stage">
+        <div class="cred" id="cred-card">
+          <div class="ch"><span style="color:#e01e5a">&#9679;</span> Connect Slack <span class="open" onclick="this.textContent = 'Opening...'">Open Slack &#8599;</span></div>
+          <div class="cb">
+            <label>Bot token <span class="lrow"><span class="hint2">OAuth &amp; Permissions</span></span><input class="field" id="cred-a" placeholder="xoxb-..." oninput="credCheck()"></label>
+            <label>Signing secret <span class="lrow"><span class="hint2">Basic Information</span></span><input class="field" id="cred-b" placeholder="32 characters" oninput="credCheck()"></label>
+          </div>
+          <div class="cf"><button class="btn btn-accent" id="cred-connect" disabled onclick="credConnect()">Connect</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 27 automation sentence -->
+    <div class="demo wide">
+      <div class="demo-head"><span class="num">27</span><span class="name">Automation Sentence</span><span class="grade">B</span></div>
+      <div class="demo-desc">Write an automation as a sentence of editable tags.</div>
+      <div class="stage stretch">
+        <div class="autom">
+          <div class="label2">New automation</div>
+          <div class="sentence">When
+            <span class="tag2" onclick="autoDrop(this,'trigger')"><span class="ico2" style="color:#4285f4">G</span><span class="tv">a review lands in Google Reviews</span></span>
+            <span class="tag2" onclick="autoDrop(this,'action')"><span class="ico2"><svg class="ic"><use href="#i-zap"/></svg></span><span class="tv">draft a reply</span></span>
+          </div>
+          <div class="drop" id="drop"></div>
+          <div class="foot2"><button class="btn btn-accent" id="auto-btn" onclick="autoToggle(this)">Turn on</button></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+
+</div>
+<script>
+  /* ---------- global ---------- */
+  function setTheme(mode, btn) {
+    document.documentElement.classList.toggle('light', mode === 'light');
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  /* ---------- 01 loading ---------- */
+  const loader = document.getElementById('loader');
+  function buildLoader(v) {
+    loader.className = 'loader';
+    loader.innerHTML = '';
+    if (v === 'drive') {
+      loader.classList.add('grid');
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+        const cell = document.createElement('i');
+        cell.style.animationDelay = ((r + c) * 0.1) + 's';
+        loader.appendChild(cell);
+      }
+    } else if (v === 'dots') {
+      loader.classList.add('dots');
+      for (let i = 0; i < 3; i++) { const d = document.createElement('i'); d.style.animationDelay = (i * 0.15) + 's'; loader.appendChild(d); }
+    } else if (v === 'orbit') {
+      loader.classList.add('orbit');
+      loader.appendChild(document.createElement('i'));
+    } else {
+      loader.classList.add('surfer');
+      for (let i = 0; i < 5; i++) { const b = document.createElement('i'); b.style.animationDelay = (i * 0.12) + 's'; loader.appendChild(b); }
+    }
+  }
+  buildLoader('drive');
+  let loadT = 0;
+  setInterval(() => { loadT += 0.1; document.getElementById('loading-elapsed').textContent = loadT.toFixed(1) + 's'; }, 100);
+  document.querySelectorAll('#loader-variants button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#loader-variants button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    buildLoader(b.dataset.v);
+  }));
+
+  /* ---------- 02 thinking ---------- */
+  const thoughtText = 'Pistachio is the top seller on weekends, so it should churn first. The batch needs time to firm up before the afternoon rush, and freezer space is tight. Maple Orbit ships in 7 days - ordering this week still covers the weekend.';
+  let thinkTimers = [];
+  function replayThink() {
+    thinkTimers.forEach(clearTimeout);
+    thinkTimers = [];
+    const think = document.getElementById('think-demo');
+    const label = document.getElementById('think-label');
+    const ic = document.getElementById('think-ic');
+    const box = document.getElementById('thought-stream');
+    think.classList.add('active');
+    think.classList.add('open');
+    label.textContent = 'Thinking';
+    label.classList.add('shimmer');
+    ic.innerHTML = '<span class="dots3"><i></i><i></i><i></i></span>';
+    ic.style.background = 'transparent';
+    box.innerHTML = '';
+    const p = document.createElement('p');
+    const words = [];
+    thoughtText.split(/(\s+)/).filter(Boolean).forEach(t => {
+      if (/^\s+$/.test(t)) { p.appendChild(document.createTextNode(t)); return; }
+      const s = document.createElement('span');
+      s.className = 'tw';
+      s.textContent = t;
+      p.appendChild(s);
+      words.push(s);
+    });
+    box.appendChild(p);
+    words.forEach((w, i) => thinkTimers.push(setTimeout(() => w.classList.add('show'), 250 + i * 55)));
+    thinkTimers.push(setTimeout(() => {
+      think.classList.remove('active');
+      label.textContent = 'Thought for 4 seconds';
+      label.classList.remove('shimmer');
+      ic.textContent = '\u2713';
+      ic.style.background = '';
+    }, 250 + words.length * 55 + 500));
+  }
+  replayThink();
+
+  /* ---------- 04 approval ---------- */
+  let apprPage = 1;
+  function pickOpt(el) {
+    el.parentElement.querySelectorAll('.opt').forEach(o => o.classList.remove('sel'));
+    el.classList.add('sel');
+    document.getElementById('appr-continue').disabled = false;
+  }
+  function apprNext() {
+    apprPage = apprPage % 3 + 1;
+    document.getElementById('appr-pager').textContent = apprPage + ' / 3';
+    if (apprPage === 1) document.getElementById('appr-continue').disabled = true;
+  }
+
+  /* ---------- 05 expired ---------- */
+  function setExp(btn, state) {
+    document.querySelectorAll('#exp-states .chip').forEach(c => c.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('exp-state').textContent = state;
+    const banner = document.getElementById('exp-banner');
+    const approve = document.getElementById('exp-approve');
+    const decline = document.getElementById('exp-decline');
+    if (state === 'Approved') {
+      banner.style.cssText = 'background:rgba(92,185,123,.14);color:var(--success);border-color:rgba(92,185,123,.3)';
+      document.getElementById('exp-msg').textContent = 'Approved just now';
+      approve.disabled = true; decline.disabled = true;
+    } else if (state === 'Waiting') {
+      banner.style.cssText = '';
+      document.getElementById('exp-msg').textContent = 'Expires in 0:12';
+      approve.disabled = false; decline.disabled = false;
+    } else {
+      banner.style.cssText = 'background:rgba(232,92,92,.1);color:var(--error);border-color:rgba(232,92,92,.3)';
+      document.getElementById('exp-msg').textContent = state === 'Timed out' ? 'Timed out after 60s' : state;
+      approve.disabled = true; decline.disabled = true;
+      approve.textContent = 'Ask again';
+    }
+  }
+
+  /* ---------- 06 agent ask ---------- */
+  function bringForward(el) {
+    const title = el.textContent.replace('Bring forward:', '').replace('\u25be', '').trim();
+    document.getElementById('ask-title').textContent = title;
+    document.getElementById('ask-desc').textContent = 'Moved to the front of the queue.';
+    el.remove();
+  }
+  function askDecide(btn, result) {
+    document.getElementById('ask-title').textContent = result;
+    document.getElementById('ask-desc').textContent = 'Done. Next ask is ready.';
+    btn.parentElement.innerHTML = '<span class="chip" style="border-color:var(--accent-dim);color:var(--accent)">' + result + '</span>';
+  }
+
+  /* ---------- 10 chat ---------- */
+  function chatTab(el, which) {
+    el.parentElement.querySelectorAll('.chat-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    const msgs = document.getElementById('chat-msgs');
+    msgs.innerHTML = which === 'flavors'
+      ? '<div class="cmsg-user">Compare mint chip to last summer</div><div class="cmsg-ai"><div class="who">Sales History <span class="dur">Flavor Data for 4s</span></div>Pulled 3 summers of mint chip sales for comparison.</div>'
+      : '<div class="cmsg-user">Which suppliers deliver fastest?</div><div class="cmsg-ai"><div class="who">Supplier Index <span class="dur">Lookup for 2s</span></div>Maple Orbit leads at 7 days; Kumo Creamery averages 11.';
+  }
+  function chatSend() {
+    const inp = document.getElementById('chat-in');
+    if (!inp.value.trim()) return;
+    const msgs = document.getElementById('chat-msgs');
+    const u = document.createElement('div'); u.className = 'cmsg-user'; u.textContent = inp.value;
+    msgs.appendChild(u); inp.value = '';
+    setTimeout(() => {
+      const a = document.createElement('div'); a.className = 'cmsg-ai';
+      a.innerHTML = '<div class="who">Jelico <span class="dur">Reply for 1s</span></div>Noted - checking that now.';
+      msgs.appendChild(a); msgs.scrollTop = msgs.scrollHeight;
+    }, 500);
+  }
+
+  /* ---------- 11 prompt bar ---------- */
+  function toggleMenu(kind) {
+    const m = document.getElementById('cmd-menu');
+    m.classList.toggle('show');
+  }
+  function insertCmd(cmd) {
+    const ta = document.getElementById('prompt-ta');
+    ta.value = cmd + ' ' + ta.value;
+    ta.focus();
+    document.getElementById('cmd-menu').classList.remove('show');
+  }
+  function toggleMic(el) { el.classList.toggle('rec'); el.title = el.classList.contains('rec') ? 'Listening...' : ''; }
+  function attachDemo() { document.getElementById('attach-row').style.display = 'flex'; }
+  function removeAttach() { document.getElementById('attach-row').style.display = 'none'; }
+  const models = ['SubQ 1', 'GPT-4o', 'Claude Sonnet', 'DeepSeek'];
+  let mi = 0;
+  function cycleModel() { mi = (mi + 1) % models.length; document.getElementById('model-chip').textContent = models[mi]; }
+  function promptSend() {
+    const ta = document.getElementById('prompt-ta');
+    if (!ta.value.trim()) return;
+    ta.value = '';
+  }
+
+  /* ---------- 12 recommendation ---------- */
+  function acceptRec(btn) {
+    document.getElementById('rec').innerHTML =
+      '<div class="t" style="color:var(--success)">&#10003; Restock order placed</div>' +
+      '<div class="d">Cone King &middot; waffle cones &middot; arrives in 7 days.</div>' +
+      '<div class="conf"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span> Confirmed</div>';
+  }
+
+  /* ---------- 14 diff table ---------- */
+  function diffCount() {
+    const rm = [...document.querySelectorAll('#diff-rows tr.rm .cb')].filter(c => c.checked).length;
+    const ad = [...document.querySelectorAll('#diff-rows tr.add .cb')].filter(c => c.checked).length;
+    document.getElementById('diff-summary').innerHTML = rm + ' removal' + (rm === 1 ? '' : 's') + ' &middot; ' + ad + ' addition' + (ad === 1 ? '' : 's');
+    const btn = document.getElementById('diff-apply');
+    const n = rm + ad;
+    btn.textContent = 'Apply ' + n + ' change' + (n === 1 ? '' : 's');
+    btn.disabled = n === 0;
+  }
+  function applyDiff() {
+    document.querySelectorAll('#diff-rows tr').forEach(tr => {
+      const cb = tr.querySelector('.cb');
+      if (cb && !cb.checked) tr.classList.add('dropped');
+    });
+    const btn = document.getElementById('diff-apply');
+    btn.textContent = 'Applied \u2713';
+    btn.style.background = 'var(--success)';
+    btn.style.borderColor = 'var(--success)';
+  }
+
+  /* ---------- 16 filter table ---------- */
+  document.querySelectorAll('#filter-chips .chip').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('#filter-chips .chip').forEach(x => x.classList.remove('on'));
+    c.classList.add('on');
+    const f = c.dataset.f;
+    document.querySelectorAll('#filter-body tr').forEach(tr => {
+      tr.classList.toggle('hidden', f !== 'all' && tr.dataset.s !== f);
+    });
+  }));
+
+  /* ---------- 17 sidebar nav ---------- */
+  function navPick(el) {
+    document.querySelectorAll('.nav-item').forEach(n => n.style.background = '');
+    el.style.background = 'var(--bg-hover)';
+    el.style.color = 'var(--text-primary)';
+  }
+  function navCollapse(el) {
+    const list = document.getElementById('nav-chats');
+    el.querySelector('.cv').textContent = list.style.display === 'none' ? '\u25be' : '\u25b8';
+    list.style.display = list.style.display === 'none' ? '' : 'none';
+  }
+
+  /* ---------- 18 search ---------- */
+  const srchItems = ['Forecast summer demand', 'Find waffle cone suppliers', 'Compare seasonal flavors', 'Draft flavor launch plan', 'Check cold-chain status'];
+  function srchFilter() {
+    const q = document.getElementById('srch-in').value.toLowerCase();
+    const box = document.getElementById('srch-results');
+    const hits = srchItems.filter(x => x.toLowerCase().includes(q));
+    box.innerHTML = hits.length
+      ? hits.map(h => '<div class="res">' + h + '</div>').join('')
+      : '<div class="empty">No matches for "' + q + '"</div>';
+  }
+  function clearSrch() { document.getElementById('srch-in').value = ''; srchFilter(); }
+
+  /* ---------- 19 flowchart ---------- */
+  function flowSelect(el) {
+    document.querySelectorAll('.fnode').forEach(n => n.classList.remove('sel'));
+    el.classList.add('sel');
+  }
+  function cycleChip(chip, values) {
+    event.stopPropagation();
+    const i = values.indexOf(chip.textContent);
+    chip.textContent = values[(i + 1) % values.length];
+  }
+
+  /* ---------- 20 insight ---------- */
+  const insights = [
+    'The worst performer in your <b>@Creamery</b> is Rocky Road &mdash; down <span class="neg">-6%</span> or <span class="neg">-$2,453.44</span>.',
+    'Weekend traffic is up <b>14%</b> at Mission St &mdash; <span class="pos">+$1,204.10</span> on Saturdays.',
+    'Pistachio holds the top slot for <b>3 weeks</b> &mdash; <span class="pos">+$617.22</span> this week alone.'
+  ];
+  let insIdx = 0;
+  function insightNav(dir) {
+    insIdx = (insIdx + dir + insights.length) % insights.length;
+    document.getElementById('insight-stmt').innerHTML = insights[insIdx];
+  }
+
+  /* ---------- 21 code block ---------- */
+  const codeLines = [
+    'export async function churnBatch() {',
+    '  const flavor = await getFlavor("pistachio");',
+    '  const base = await dairy.fetch({ flavor });',
+    '  await freezer.store(base, { temp: "-16C" });',
+    '  if (!base.approved) return null;',
+    '  return base.gallons;',
+    '}'
+  ];
+  const diffLines = [
+    '@@ churnBatch',
+    '- const temp = "-12C";',
+    '+ const temp = "-16C";',
+    '  if (!base.approved) return null;',
+    '- return base.gallons;',
+    '+ return base.gallons ?? 0;'
+  ];
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function paintCode(kind) {
+    const pane = document.getElementById('code-pane');
+    pane.innerHTML = (kind === 'code' ? codeLines : diffLines).map((l, i) => {
+      let cls = '';
+      if (kind === 'diff') cls = l.startsWith('+') ? 'add2' : l.startsWith('-') ? 'del2' : '';
+      const html = esc(l)
+        .replace(/\b(const|await|return|export|async|function|if)\b/g, '<span class="kw">$1</span>')
+        .replace(/"([^"]*)"/g, '<span class="str">"$1"</span>');
+      return '<div class="ln2 ' + cls + '"><span class="n2">' + (i + 1) + '</span><span class="c2">' + html + '</span></div>';
+    }).join('');
+  }
+  function codeView(el, kind) {
+    el.parentElement.querySelectorAll('span').forEach(s => s.classList.remove('on'));
+    el.classList.add('on');
+    paintCode(kind);
+  }
+  paintCode('code');
+
+  /* ---------- 22 fine-tune ---------- */
+  function ftApply() {
+    const w = document.getElementById('ft-w').value;
+    const h = document.getElementById('ft-h').value;
+    const r = document.getElementById('ft-r').value;
+    const o = document.getElementById('ft-o').value;
+    document.getElementById('ft-w-v').textContent = w;
+    document.getElementById('ft-h-v').textContent = h;
+    document.getElementById('ft-r-v').textContent = r;
+    document.getElementById('ft-o-v').textContent = o;
+    const p = document.getElementById('ft-prev');
+    p.style.width = w + 'px';
+    p.style.height = h + 'px';
+    p.style.borderRadius = r + 'px';
+    p.style.opacity = o / 100;
+  }
+  function ftLayout(btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  /* ---------- 23 selection ---------- */
+  function selAct(kind, text) {
+    const r = document.getElementById('sel-result');
+    r.classList.add('show');
+    r.innerHTML = '<b style="color:var(--text-secondary)">' + kind + '</b> &mdash; ' + text;
+  }
+
+  /* ---------- 24 agent screen ---------- */
+  function screenState(btn, state) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const badge = document.getElementById('screen-badge');
+    badge.textContent = state === 'Working' ? '\u25cf Working' : '\u25cf Loading';
+    badge.style.color = state === 'Working' ? 'var(--success)' : 'var(--warning)';
+  }
+
+  /* ---------- 25 avatar ---------- */
+  function hashName(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+  let marbleShift = 0;
+  function renderMarbles() {
+    const name = document.getElementById('marble-input').value || 'Agent';
+    const hue = (hashName(name) + marbleShift) % 360;
+    const bg = 'radial-gradient(circle at 32% 30%, hsl(' + hue + ' 85% 72% / .95), transparent 42%),' +
+      'radial-gradient(circle at 70% 62%, hsl(' + ((hue + 40) % 360) + ' 80% 58% / .9), transparent 46%),' +
+      'radial-gradient(circle at 40% 80%, hsl(' + ((hue + 200) % 360) + ' 70% 55% / .85), transparent 50%),' +
+      'conic-gradient(from ' + hue + 'deg, hsl(' + hue + ' 60% 30%), hsl(' + ((hue + 120) % 360) + ' 55% 32%), hsl(' + ((hue + 240) % 360) + ' 60% 28%), hsl(' + hue + ' 60% 30%))';
+    document.querySelectorAll('.marble').forEach(m => m.style.background = bg);
+    document.getElementById('marble-name').textContent = name;
+  }
+  function shuffleMarble() { marbleShift = (marbleShift + 47) % 360; renderMarbles(); }
+  function setMarbleSize(el) {
+    const main = document.getElementById('marble-main');
+    main.style.width = el.dataset.size + 'px';
+    main.style.height = el.dataset.size + 'px';
+  }
+  renderMarbles();
+
+  /* ---------- 26 credential ---------- */
+  function credCheck() {
+    const ok = document.getElementById('cred-a').value.trim() && document.getElementById('cred-b').value.trim();
+    document.getElementById('cred-connect').disabled = !ok;
+  }
+  function credConnect() {
+    const card = document.getElementById('cred-card');
+    card.innerHTML = '<div class="ch"><span class="ok2">&#10003;</span> Slack connected <span class="open">Manage</span></div>' +
+      '<div class="cb" style="padding-bottom:12px"><div style="font-size:10px;color:var(--text-muted)">Two credentials stored securely. The agent can now post to your workspace.</div></div>';
+  }
+
+  /* ---------- 27 automation ---------- */
+  const autoOpts = {
+    trigger: [
+      ['G', 'a review lands in Google Reviews'],
+      ['<svg class="ic"><use href="#i-zap"/></svg>', 'a ticket comes in on Zendesk'],
+      ['S', 'an order ships on Stripe'],
+      ['<svg class="ic"><use href="#i-snow"/></svg>', 'a freezer runs warm']
+    ],
+    action: [
+      ['<svg class="ic"><use href="#i-zap"/></svg>', 'draft a reply'],
+      ['<svg class="ic"><use href="#i-mail"/></svg>', 'send a Slack note'],
+      ['<svg class="ic"><use href="#i-gear"/></svg>', 'open a task']
+    ]
+  };
+  let autoTag = null;
+  function autoDrop(tag, kind) {
+    autoTag = tag;
+    const drop = document.getElementById('drop');
+    drop.innerHTML = autoOpts[kind].map((o, i) =>
+      '<div class="di" onclick="autoPick(\'' + kind + '\',' + i + ')"><span>' + o[0] + '</span>' + o[1] + '</div>').join('');
+    drop.classList.toggle('show');
+  }
+  function autoPick(kind, i) {
+    autoTag.querySelector('.tv').textContent = autoOpts[kind][i][1];
+    document.getElementById('drop').classList.remove('show');
+  }
+  function autoToggle(btn) {
+    const on = btn.textContent === 'Turn on';
+    btn.textContent = on ? 'On \u2713' : 'Turn on';
+    btn.style.background = on ? 'var(--success)' : '';
+    btn.style.borderColor = on ? 'var(--success)' : '';
+  }
+
+  /* ---------- 03 streaming text ---------- */
+  const streamParts = [
+    { t: 'Pistachio is your fastest-growing flavor - sales are up 23% this month' },
+    { s: ['scoopdata.io', '#1f7a5f'] },
+    { t: ' and margins beat vanilla by 8 points.' },
+    { s: ['trends.google.com', '#2f6fec'] },
+    { t: ' Stone-fruit flavors are trending in the same range.' },
+    { s: ['marketbasket.io', '#e56d24'] }
+  ];
+  let streamTimer = null;
+  function replayStream() {
+    clearTimeout(streamTimer);
+    const box = document.getElementById('stream-text');
+    const actions = document.getElementById('stream-actions');
+    const fus = document.getElementById('stream-followups');
+    const note = document.getElementById('stream-note');
+    box.innerHTML = '';
+    actions.style.opacity = 0;
+    fus.style.opacity = 0;
+    note.textContent = '';
+    const tokens = [];
+    streamParts.forEach(p => {
+      if (p.t) p.t.split(/(\s+)/).filter(Boolean).forEach(w => tokens.push({ w }));
+      else tokens.push({ src: p.s });
+    });
+    let i = 0, words = 0;
+    function step() {
+      if (i >= tokens.length) {
+        actions.style.transition = 'opacity .3s';
+        actions.style.opacity = 1;
+        fus.style.transition = 'opacity .3s';
+        fus.style.opacity = 1;
+        note.textContent = words + ' words \u00b7 streamed';
+        return;
+      }
+      const tok = tokens[i++];
+      if (tok.w !== undefined) {
+        const span = document.createElement('span');
+        span.className = 'w';
+        span.textContent = tok.w;
+        box.appendChild(span);
+        if (tok.w.trim()) words++;
+        streamTimer = setTimeout(step, tok.w.trim() ? 55 : 18);
+      } else {
+        const [name, color] = tok.src;
+        const chip = document.createElement('span');
+        chip.className = 'isrc';
+        chip.innerHTML = '<span class="fav" style="background:' + color + '"></span>' + name;
+        box.appendChild(chip);
+        box.appendChild(document.createTextNode(' '));
+        streamTimer = setTimeout(step, 180);
+      }
+    }
+    step();
+  }
+  replayStream();
+</script>
+</body>
+</html>
