@@ -51,6 +51,7 @@ export interface MainProcessRequest {
   description: string
   preview?: string
   workspaceId?: string
+  conversationId?: string
 }
 
 interface PendingRequest {
@@ -67,6 +68,8 @@ interface PermissionStore {
   permissions: Permission[]
   pendingRequest: PendingRequest | null
   mainProcessRequest: MainProcessRequest | null
+  /** Full FIFO queue; mainProcessRequest is always requests[0]. */
+  mainProcessRequests: MainProcessRequest[]
   allowAllSession: boolean
   sessionPermissions: Array<{ key: string; permission: PermissionAction }>
   isLoading: boolean
@@ -86,7 +89,7 @@ interface PermissionStore {
   clearOncePermissions: () => Promise<void>
   // Main process permission handling
   setMainProcessRequest: (request: MainProcessRequest | null) => void
-  respondToMainProcess: (permission: PermissionAction, remember: boolean) => Promise<void>
+  respondToMainProcess: (permission: PermissionAction, remember: boolean, requestId?: string) => Promise<void>
   // Session settings
   loadAllowAllSession: () => Promise<void>
   setAllowAllSession: (allow: boolean) => Promise<void>
@@ -100,6 +103,7 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
   permissions: [],
   pendingRequest: null,
   mainProcessRequest: null,
+  mainProcessRequests: [],
   allowAllSession: false,
   sessionPermissions: [],
   isLoading: false,
@@ -205,30 +209,41 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
 
   // Handle permission request from main process (during tool execution)
   setMainProcessRequest: (request) => {
-    set({ mainProcessRequest: request })
+    if (!request) {
+      set({ mainProcessRequests: [], mainProcessRequest: null })
+      return
+    }
+    set((state) => {
+      const rest = state.mainProcessRequests.filter((r) => r.requestId !== request.requestId)
+      const queue = [...rest, request]
+      return { mainProcessRequests: queue, mainProcessRequest: queue[0] ?? null }
+    })
   },
 
-  respondToMainProcess: async (permission, remember) => {
-    const { mainProcessRequest } = get()
-    if (!mainProcessRequest) return
+  respondToMainProcess: async (permission, remember, requestId) => {
+    const { mainProcessRequests } = get()
+    const target = requestId
+      ? mainProcessRequests.find((r) => r.requestId === requestId)
+      : mainProcessRequests[0]
+    if (!target) return
 
     try {
       await window.jelico.permissions.respond({
-        requestId: mainProcessRequest.requestId,
+        requestId: target.requestId,
         permission,
         remember,
-        toolName: mainProcessRequest.toolName,
-        action: mainProcessRequest.action,
-        workspaceId: mainProcessRequest.workspaceId,
+        toolName: target.toolName,
+        action: target.action,
+        workspaceId: target.workspaceId,
       })
 
       // If remembering, also create local permission
       if (remember && permission !== 'allow_once') {
         await get().createPermission({
-          toolName: mainProcessRequest.toolName,
-          actionPattern: getRememberedActionPattern(mainProcessRequest.toolName, mainProcessRequest.action),
+          toolName: target.toolName,
+          actionPattern: getRememberedActionPattern(target.toolName, target.action),
           permission,
-          workspaceId: mainProcessRequest.workspaceId,
+          workspaceId: target.workspaceId,
         })
 
         useToastStore.getState().addToast({
@@ -241,10 +256,13 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
       console.error('Failed to respond to main process:', error)
     }
 
-    set({ mainProcessRequest: null })
+    set((state) => {
+      const queue = state.mainProcessRequests.filter((r) => r.requestId !== target.requestId)
+      return { mainProcessRequests: queue, mainProcessRequest: queue[0] ?? null }
+    })
     try {
       const nextRequest = await window.jelico.permissions.getPendingRequests()
-      if (nextRequest && !get().mainProcessRequest) {
+      if (nextRequest) {
         get().setMainProcessRequest(nextRequest)
       }
     } catch (error) {

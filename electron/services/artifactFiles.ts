@@ -19,6 +19,7 @@
 import { app } from 'electron'
 import * as fs from 'fs'
 import * as path from 'path'
+import { extensionForKind, extensionForLanguage } from '../../shared/fileTypes'
 import { notifyGithubBackupDataChanged } from './githubBackup.js'
 
 const ARTIFACTS_DIR = 'artifacts'
@@ -104,86 +105,10 @@ export function getConversationArtifactsPath(conversationId: string | null, work
  * Determine file extension based on artifact type and language
  */
 export function getArtifactExtension(type: string, language: string | null): string {
-  switch (type) {
-    case 'html':
-      return 'html'
-    case 'svg':
-      return 'svg'
-    case 'mermaid':
-      return 'mmd'
-    case 'document':
-      return 'md'
-    case 'code':
-      // Use language for code artifacts
-      switch (language?.toLowerCase()) {
-        case 'javascript':
-        case 'js':
-          return 'js'
-        case 'typescript':
-        case 'ts':
-          return 'ts'
-        case 'python':
-        case 'py':
-          return 'py'
-        case 'rust':
-        case 'rs':
-          return 'rs'
-        case 'go':
-          return 'go'
-        case 'java':
-          return 'java'
-        case 'c':
-          return 'c'
-        case 'cpp':
-        case 'c++':
-          return 'cpp'
-        case 'csharp':
-        case 'c#':
-          return 'cs'
-        case 'ruby':
-        case 'rb':
-          return 'rb'
-        case 'php':
-          return 'php'
-        case 'swift':
-          return 'swift'
-        case 'kotlin':
-        case 'kt':
-          return 'kt'
-        case 'json':
-          return 'json'
-        case 'yaml':
-        case 'yml':
-          return 'yaml'
-        case 'xml':
-          return 'xml'
-        case 'css':
-          return 'css'
-        case 'scss':
-        case 'sass':
-          return 'scss'
-        case 'sql':
-          return 'sql'
-        case 'shell':
-        case 'bash':
-        case 'sh':
-          return 'sh'
-        case 'powershell':
-        case 'ps1':
-          return 'ps1'
-        case 'markdown':
-        case 'md':
-          return 'md'
-        case 'tsx':
-          return 'tsx'
-        case 'jsx':
-          return 'jsx'
-        default:
-          return 'txt'
-      }
-    default:
-      return 'txt'
+  if (type === 'code') {
+    return extensionForLanguage(language) ?? 'txt'
   }
+  return extensionForKind(type)
 }
 
 /**

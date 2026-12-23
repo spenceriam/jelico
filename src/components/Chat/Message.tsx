@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Copy, Check, FileText, Image, File, RotateCcw, Loader2, Edit3, X } from 'lucide-react'
+import { Copy, Check, FileText, Image, File, RotateCcw, Loader2, Edit3, X, ExternalLink } from 'lucide-react'
 import {
   ToolCallDisplay,
   SingleToolCallDisplay,
@@ -13,6 +13,7 @@ import {
 import { MessageActions } from './MessageActions'
 import { MermaidInline } from '../Canvas/MermaidViewer'
 import { useAgentStore } from '../../stores/agents'
+import { useViewerStore } from '../../stores/viewer'
 import { useChatStore, type ToolCall, type ToolResult, type MessageUsage, type MessageAttachment, type StreamingSegment } from '../../stores/chat'
 
 interface MessageProps {
@@ -20,6 +21,7 @@ interface MessageProps {
     id: string
     role: 'user' | 'assistant' | 'system' | 'tool'
     content: string
+    conversationId?: string
     createdAt: number
     segments?: StreamingSegment[]
     toolCalls?: ToolCall[]
@@ -226,6 +228,7 @@ export function Message({
   userName,
 }: MessageProps) {
   const updateExistingMessage = useChatStore((state) => state.updateExistingMessage)
+  const openFile = useViewerStore((state) => state.openFile)
   const [copied, setCopied] = useState(false)
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null)
   const [failedImagePreviews, setFailedImagePreviews] = useState<Record<string, boolean>>({})
@@ -336,6 +339,30 @@ export function Message({
     }
   }
 
+  // Send a text/document attachment to the right panel viewer
+  const openAttachmentInViewer = (att: MessageAttachment) => {
+    if (!att.data) return
+    const base64Payload = att.type === 'document' || isDataUrl(att.data)
+    openFile({
+      id: `attachment:${att.id}`,
+      path: att.name,
+      title: att.name,
+      ...(base64Payload
+        ? {
+            url: isDataUrl(att.data)
+              ? att.data
+              : `data:${att.mimeType || 'application/octet-stream'};base64,${att.data}`,
+            mime: att.mimeType,
+          }
+        : {
+            content: att.data,
+            mime: att.mimeType,
+          }),
+      source: 'attachment',
+      conversationId: message.conversationId,
+    })
+  }
+
   // User messages - actions OUTSIDE the bubble
   if (isUser) {
     const hasContent = message.content && message.content.trim().length > 0
@@ -407,6 +434,7 @@ export function Message({
                 {message.attachments!.map((att) => {
                   const IconComponent = getAttachmentIcon(att.type)
                   const isTextAttachment = att.type === 'text' && att.data
+                  const canOpenAttachment = Boolean(att.data) && (att.type === 'text' || att.type === 'document')
                   const imagePreviewKey = `att:${att.id}`
                   const imageSrc = att.type === 'image'
                     ? resolveAttachmentImageSource(att)
@@ -418,6 +446,17 @@ export function Message({
                       <div className="flex items-center gap-2 text-text-muted mb-1">
                         <IconComponent className="w-4 h-4" />
                         <span>{att.name}</span>
+                        {canOpenAttachment && (
+                          <button
+                            type="button"
+                            onClick={() => openAttachmentInViewer(att)}
+                            className="ml-auto flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright transition-colors"
+                            title="Open in right panel"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span className="underline">Open</span>
+                          </button>
+                        )}
                       </div>
                       {imageSrc && !imagePreviewFailed && (
                         <button

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Shield, ShieldX, Clock, FolderOpen } from 'lucide-react'
 import { usePermissionStore, type PermissionAction } from '../../stores/permissions'
+import { useChatStore } from '../../stores/chat'
 
 export function PermissionDialog() {
   const {
@@ -10,6 +11,7 @@ export function PermissionDialog() {
     respondToMainProcess,
     setupMainProcessListener,
   } = usePermissionStore()
+  const activeConversationId = useChatStore((state) => state.activeConversationId)
 
   // Set up listener for main process permission requests
   useEffect(() => {
@@ -17,11 +19,17 @@ export function PermissionDialog() {
     return cleanup
   }, [setupMainProcessListener])
 
+  // Requests belonging to the active conversation render inline in the thread;
+  // the modal stays as the fallback for everything else.
+  const mainHandledInline =
+    !!mainProcessRequest?.conversationId && mainProcessRequest.conversationId === activeConversationId
+  const effectiveMain = mainHandledInline ? null : mainProcessRequest
+
   // Handle either type of request
-  const activeRequest = mainProcessRequest || pendingRequest
+  const activeRequest = effectiveMain || pendingRequest
   if (!activeRequest) return null
 
-  const isMainProcess = !!mainProcessRequest
+  const isMainProcess = !!effectiveMain && activeRequest === effectiveMain
 
   const handleGrant = async (permission: PermissionAction, remember: boolean = false) => {
     if (isMainProcess) {

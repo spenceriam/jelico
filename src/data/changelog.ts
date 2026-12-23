@@ -21,6 +21,21 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.41.0',
+    date: '2026-12-23',
+    changes: {
+      added: [
+        'Added reusable thread card primitives with grouped tool chips, real streaming reasoning traces, and inline permission approvals while retaining the modal approval fallback (Fixes #198)',
+        'Added a shared file-type registry and document dispatcher so attachments and tool-opened files route to the appropriate editor, preview, image, diagram, or reveal-in-folder surface (Fixes #198)',
+        'Added agent profile and team foundations with settings, persistent storage, and spawn-time role, mode, and model resolution for sub-agents (Fixes #198)',
+        'Added the built-in Interface Polish skill and design reference documentation for calm product UI, truthful agent activity, accessible interaction, restrained motion, and browser-reviewed HTML artifacts (Fixes #198)',
+      ],
+      changed: [
+        'Skill relevance scoring now ignores common request stop words during metadata and instruction-preview matching so incidental words such as `in` cannot inject unrelated skills (Fixes #198)',
+      ],
+    },
+  },
+  {
     version: '0.40.0',
     date: '2026-05-11',
     changes: {

@@ -36,6 +36,7 @@ import {
   getAgentLimit,
   increaseAgentLimit,
 } from '../services/subagents'
+import { listAgentProfiles } from '../services/agentProfiles'
 import { validateArtifact } from '../services/artifactValidator'
 import { extractPartialArtifactContent } from '../services/artifactUtils'
 import { normalizeToolSchemas, createToolCallRepair } from '../lib/tooling'
@@ -1940,8 +1941,9 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
           .optional()
           .describe('The mode for the agent (defaults to auto)'),
         siblingContext: z.string().optional().describe('Info about other agents working in parallel (e.g., "Agent B is researching API docs"). Helps agents understand the bigger picture.'),
+        profile: z.string().optional().describe('Name or ID of a configured agent profile (role). Its role prompt, mode and model are applied to this agent. Profiles are managed in Settings > Agents & Teams.'),
       }),
-      execute: async ({ name, task, mode: agentMode, siblingContext }) => {
+      execute: async ({ name, task, mode: agentMode, siblingContext, profile }) => {
         // CRITICAL: Validate required parameters
         if (!task) {
           console.error('[AI] spawn_agent called without task')
@@ -1962,6 +1964,31 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
         // Auto-generate name if not provided
         const agentName = name || `Agent-${Date.now().toString(36).slice(-4)}`
 
+        // Resolve an optional agent profile (role) for this spawn
+        let effectiveMode = agentMode || 'auto'
+        let effectiveProviderId = streamContext.providerId
+        let effectiveModel = streamContext.model
+        let rolePrompt: string | undefined
+        if (profile) {
+          const allProfiles = listAgentProfiles()
+          const match =
+            allProfiles.find((p) => p.id === profile) ||
+            allProfiles.find((p) => p.name.toLowerCase() === profile.toLowerCase())
+          if (match?.enabled) {
+            if (match.rolePrompt) rolePrompt = match.rolePrompt
+            if (!agentMode && match.mode) effectiveMode = match.mode
+            if (match.model) {
+              const slash = match.model.indexOf('/')
+              if (slash > 0) {
+                effectiveProviderId = match.model.slice(0, slash)
+                effectiveModel = match.model.slice(slash + 1)
+              } else {
+                effectiveModel = match.model
+              }
+            }
+          }
+        }
+
         try {
           // Spawn the sub-agent using the service
           const agentId = await spawnSubAgent({
@@ -1969,11 +1996,12 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
             conversationId: streamContext.conversationId,  // Track which conversation spawned this agent
             name: agentName,
             task,
-            mode: agentMode || 'auto',
-            providerId: streamContext.providerId,
-            model: streamContext.model,
+            mode: effectiveMode,
+            providerId: effectiveProviderId,
+            model: effectiveModel,
             workspacePath: streamContext.workspacePath,
             siblingContext,
+            rolePrompt,
           })
 
           // Get agent info including display name
@@ -1986,7 +2014,7 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
               name: agentName,
               displayName: agentStatus.displayName,  // Friendly name like "Maya: Creating Wordle"
               task,
-              mode: agentMode || 'auto',
+              mode: effectiveMode,
             })
           }
 
@@ -3543,6 +3571,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
                   : `The AI wants to write ${content.length} characters to this file.`,
                 preview: content.length > 500 ? content.slice(0, 500) + '\n...(truncated)' : content,
                 workspaceId: streamContext.workspacePath,
+                conversationId: streamContext.conversationId,
               })
               if (result.permission === 'deny') {
                 return { success: false, error: 'Permission denied by user' }
@@ -3606,6 +3635,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
                   : 'The AI wants to run this command.',
                 preview: command,
                 workspaceId: streamContext.workspacePath,
+                conversationId: streamContext.conversationId,
               })
               if (result.permission === 'deny') {
                 return { success: false, error: 'Permission denied by user' }
@@ -3697,6 +3727,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
             description: 'The AI wants to run a Node.js script in the sandbox to orchestrate tools locally.',
             preview: script.slice(0, 200) + (script.length > 200 ? '...' : ''),
             workspaceId: streamContext.workspacePath,
+            conversationId: streamContext.conversationId,
           })
           if (result.permission === 'deny') {
             return { success: false, error: 'Permission denied by user' }

@@ -1,11 +1,10 @@
 import { generateText, type ToolCallRepairFunction } from 'ai'
+import { isArtifactTypeValue, type ArtifactType } from '../../shared/fileTypes'
 
 type AnyMessage = { role?: string; content?: unknown }
 
 const MAX_CONTEXT_CHARS = 2000
 const MAX_REPAIR_INPUT_CHARS = 8000
-
-type ArtifactType = 'code' | 'document' | 'html' | 'svg' | 'mermaid'
 
 function extractText(content: unknown): string {
   if (typeof content === 'string') return content
@@ -139,10 +138,6 @@ function inferArtifactTitle(lastUserText: string, type: ArtifactType): string {
   }
 }
 
-function isArtifactType(value: unknown): value is ArtifactType {
-  return value === 'code' || value === 'document' || value === 'html' || value === 'svg' || value === 'mermaid'
-}
-
 function tryLocalRepairToolCall(
   toolName: string,
   input: unknown,
@@ -161,7 +156,7 @@ function tryLocalRepairToolCall(
     if (!content || !content.trim()) return null
 
     const parsedType = parsed?.type
-    const type: ArtifactType = isArtifactType(parsedType) ? parsedType : inferArtifactType(content)
+    const type: ArtifactType = isArtifactTypeValue(parsedType) ? parsedType : inferArtifactType(content)
     const parsedTitle = typeof parsed?.title === 'string' ? parsed.title.trim() : ''
     const title = parsedTitle || inferArtifactTitle(lastUserText, type)
     const repaired: Record<string, unknown> = {
@@ -184,7 +179,7 @@ function tryLocalRepairToolCall(
     if (!id || !content || !content.trim()) return null
 
     const parsedType = parsed?.type
-    const type: ArtifactType = isArtifactType(parsedType) ? parsedType : inferArtifactType(content)
+    const type: ArtifactType = isArtifactTypeValue(parsedType) ? parsedType : inferArtifactType(content)
     const repaired: Record<string, unknown> = {
       id,
       type,

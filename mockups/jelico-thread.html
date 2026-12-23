@@ -1,0 +1,671 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Jelico - interactive thread</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-void: #08080a; --bg-deep: #0d0d10; --bg-surface: #141418;
+    --bg-elevated: #1a1a20; --bg-hover: #222228; --bg-active: #2a2a32;
+    --text-primary: #e8e6e3; --text-secondary: #a09a92; --text-muted: #6b6660; --text-faint: #4a4540;
+    --accent: #d4a574; --accent-bright: #e8c49a; --accent-dim: #b8863d; --accent-glow: rgba(212,165,116,.15);
+    --success: #5cb97b; --error: #e85c5c; --warning: #e8a84c; --info: #5c9ee8;
+    --border: #2a2926; --border-subtle: #1f1e1c; --border-strong: rgba(255,255,255,.15);
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Instrument Serif', Georgia, serif;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); font-size: 12px; line-height: 1.5; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+  .logo-svg { display: block; }
+
+  /* titlebar */
+  .titlebar { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-deep); -webkit-app-region: drag; user-select: none; flex: none; }
+  .titlebar .ws-chip { display: flex; align-items: center; gap: 6px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 3px 9px; color: var(--text-secondary); font-family: var(--font-mono); font-size: 10.5px; }
+  .titlebar .ws-chip .plus { color: var(--text-muted); }
+  .titlebar .tb-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .win-btn { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-sm); color: var(--text-muted); font-size: 11px; cursor: pointer; }
+  .win-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .win-btn.close:hover { background: rgba(232,92,92,.2); color: var(--error); }
+
+  /* shell */
+  .shell { flex: 1; display: flex; min-height: 0; }
+
+  /* sidebar */
+  .sidebar { width: 256px; min-width: 256px; background: var(--bg-deep); border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column; padding: 10px 8px; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 6px 8px 12px; }
+  .brand .name { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+  .brand .newchat { margin-left: auto; width: 24px; height: 24px; border-radius: var(--r-sm); border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px; }
+  .brand .newchat:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .search { display: flex; align-items: center; gap: 6px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 6px 9px; color: var(--text-muted); margin: 0 4px 10px; font-size: 11px; cursor: text; }
+  .search:hover { border-color: var(--border); }
+  .search kbd { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-faint); }
+  .section-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); padding: 10px 8px 5px; }
+  .chat-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: var(--r-md); margin: 0 2px 1px; cursor: pointer; }
+  .chat-row:hover { background: var(--bg-hover); }
+  .chat-row.active { background: var(--bg-elevated); }
+  .chat-row .dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex: none; }
+  .chat-row .meta { flex: 1; min-width: 0; }
+  .chat-row .title { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-row .snippet { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .chat-row .time { font-size: 9.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .dot-done { background: var(--success); } .dot-wait { background: var(--warning); } .dot-err { background: var(--error); } .dot-idle { background: var(--text-faint); } .dot-run { background: var(--accent); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .sidebar .spacer { flex: 1; }
+  .side-foot { display: flex; align-items: center; gap: 8px; padding: 8px 8px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-glow); border: 1px solid var(--accent-dim); color: var(--accent-bright); display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 600; }
+  .side-foot .who { flex: 1; } .side-foot .who .n { font-size: 10.5px; } .side-foot .who .e { font-size: 9.5px; color: var(--text-muted); }
+  .gear { color: var(--text-muted); font-size: 13px; cursor: pointer; } .gear:hover { color: var(--text-primary); }
+
+  /* main */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .conv-header { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-bottom: 1px solid var(--border-subtle); flex: none; }
+  .conv-header .title { font-size: 12px; font-weight: 500; }
+  .conv-header .branch { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); border: 1px solid var(--border-subtle); border-radius: 999px; padding: 1px 8px; }
+  .conv-header .right { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--text-muted); }
+  .conv-header .ring { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--bg-active); border-top-color: var(--accent); border-right-color: var(--accent); }
+  .ico-btn { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-sm); cursor: pointer; font-size: 12px; color: var(--text-muted); }
+  .ico-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  /* thread */
+  .thread-scroll { flex: 1; overflow-y: auto; min-height: 0; scroll-behavior: smooth; }
+  .thread { max-width: 760px; margin: 0 auto; padding: 22px 26px 30px; }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg-active); border-radius: 4px; }
+
+  .row { display: flex; gap: 10px; margin-bottom: 16px; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+  .row.in { opacity: 1; transform: none; }
+  .msg-user { margin-left: auto; max-width: 76%; background: var(--bg-elevated); border-radius: var(--r-lg); padding: 9px 13px; }
+  .assistant { display: flex; gap: 10px; }
+  .a-avatar { flex: none; margin-top: 2px; }
+  .a-body { flex: 1; min-width: 0; }
+  .a-name { font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; }
+  .prose { color: var(--text-primary); }
+  .prose + .prose { margin-top: 8px; }
+  .prose .muted { color: var(--text-muted); }
+
+  /* thinking */
+  .think { border: 1px solid var(--border-subtle); border-radius: var(--r-md); margin: 2px 0 10px; overflow: hidden; background: rgba(20,20,24,.4); }
+  .think-head { display: flex; align-items: center; gap: 8px; padding: 7px 11px; cursor: pointer; color: var(--text-muted); font-size: 11px; user-select: none; }
+  .think-head:hover { color: var(--text-secondary); }
+  .tdots { display: inline-flex; gap: 3px; }
+  .tdots i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+  .tdots i:nth-child(2) { animation-delay: .2s; } .tdots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .think .chev { margin-left: auto; font-size: 9px; transition: transform .15s; }
+  .think.open .chev { transform: rotate(90deg); }
+  .think-body { display: none; padding: 0 11px 9px; color: var(--text-muted); font-size: 11px; border-top: 1px solid var(--border-subtle); padding-top: 8px; }
+  .think.open .think-body { display: block; }
+  .think .elapsed { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-faint); }
+
+  /* tool rows */
+  .tool { margin: 0 0 2px; }
+  .tool-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--r-sm); color: var(--text-muted); font-size: 11px; cursor: pointer; user-select: none; }
+  .tool-row:hover { background: var(--bg-surface); color: var(--text-secondary); }
+  .tool-row .ico { width: 13px; text-align: center; color: var(--text-faint); font-size: 10px; }
+  .tool-row .verb { color: var(--text-secondary); }
+  .tool-row .dur { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .tool-row .chev { font-size: 9px; color: var(--text-faint); transition: transform .15s; }
+  .tool.open .tool-row .chev { transform: rotate(90deg); }
+  .tool-body { max-height: 0; overflow: hidden; opacity: 0; border-left: 1px solid var(--border-subtle); margin: 0 0 0 12px; padding: 0 0 0 10px; transition: max-height .28s ease, opacity .22s ease, padding .28s ease, margin .28s ease; }
+  .tool.open .tool-body { max-height: 200px; opacity: 1; margin: 1px 0 6px 12px; padding: 3px 0 3px 10px; }
+  .match { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .match .file { color: var(--info); } .match .ln { color: var(--text-faint); } .match .code { color: var(--text-secondary); }
+  .match .hl { color: var(--accent); }
+  .snip { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 6px 8px; white-space: pre; overflow-x: auto; }
+  .spinner { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--bg-active); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* sub-agent */
+  .subagent { border-left: 1px solid var(--border); margin: 2px 0 8px 12px; padding: 2px 0 2px 10px; }
+  .sa-head { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: var(--text-muted); }
+  .sa-head .sa-name { color: var(--text-secondary); }
+  .sa-head .dur { margin-left: auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-faint); }
+  .sa-head .hide { color: var(--text-faint); cursor: pointer; font-size: 9.5px; }
+  .sa-head .hide:hover { color: var(--text-secondary); }
+  .progress { height: 2px; background: var(--bg-active); border-radius: 2px; margin: 5px 0 4px; overflow: hidden; }
+  .progress > i { display: block; height: 100%; width: 62%; background: var(--accent-dim); border-radius: 2px; transition: width 2s linear; }
+  .sa-detail .mini { font-size: 9.5px; color: var(--text-faint); font-family: var(--font-mono); padding: 1px 0; }
+  .sa-detail.hidden { display: none; }
+
+  /* cards */
+  .card { border: 1px solid var(--border-subtle); border-radius: var(--r-md); margin: 8px 0 12px; overflow: hidden; background: var(--bg-surface); }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
+  .card-title { font-size: 11.5px; font-weight: 500; color: var(--text-primary); }
+  .card-badge { margin-left: auto; font-size: 8.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-muted); display: flex; align-items: center; gap: 4px; }
+  .card-badge .live { color: var(--success); }
+  .card-body { padding: 7px 12px 10px; }
+  .card-actions { display: flex; gap: 7px; justify-content: flex-end; padding: 0 12px 10px; }
+  .mono { font-family: var(--font-mono); font-size: 10.5px; }
+  .btn { border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); padding: 4px 11px; font-size: 10.5px; cursor: pointer; font-family: var(--font-body); }
+  .btn:hover { background: var(--bg-hover); }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--bg-deep); font-weight: 600; }
+  .btn-accent:hover { background: var(--accent-bright); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+  .note { color: var(--text-muted); font-size: 9.5px; margin-top: 5px; display: flex; gap: 5px; align-items: center; }
+  .cmd { background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 5px 9px; color: var(--text-secondary); }
+  .field { width: 100%; background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); color: var(--text-primary); padding: 6px 9px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .12em; outline: none; }
+  .field:focus { border-color: var(--accent-dim); }
+
+  /* terminal */
+  .term-out { background: var(--bg-void); border-top: 1px solid var(--border-subtle); padding: 9px 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); white-space: pre; overflow-x: auto; }
+  .term-out .g { color: var(--success); } .term-out .dim { color: var(--text-muted); } .term-out .w { color: var(--warning); } .term-out .r { color: var(--error); }
+  .term-toggle { cursor: pointer; user-select: none; } .term-toggle:hover { color: var(--text-primary); }
+  .term-out { max-height: 400px; overflow: hidden; transition: max-height .3s ease, opacity .25s ease, padding .3s ease; opacity: 1; }
+  .term-out.collapsed { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; }
+
+  /* diff */
+  .file-row { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); cursor: pointer; border-top: 1px solid var(--border-subtle); user-select: none; }
+  .file-row:hover { background: var(--bg-hover); }
+  .file-row .add { color: var(--success); margin-left: auto; } .file-row .del { color: var(--error); }
+  .diff-lines { max-height: 0; overflow: hidden; opacity: 0; background: var(--bg-void); font-family: var(--font-mono); font-size: 9.5px; padding: 0; transition: max-height .3s ease, opacity .25s ease, padding .3s ease; }
+  .file-row.open + .diff-lines { max-height: 220px; opacity: 1; padding: 4px 0; }
+  .dl { padding: 0 12px; white-space: pre; }
+  .dl.plus { color: var(--success); background: rgba(92,185,123,.06); }
+  .dl.minus { color: var(--error); background: rgba(232,92,92,.06); }
+  .dl.ctx { color: var(--text-muted); }
+
+  /* browser */
+  .urlbar { display: flex; align-items: center; gap: 7px; background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 4px 9px; margin: 6px 12px; color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; }
+  .urlbar .url { color: var(--text-secondary); }
+  .import-strip { display: flex; align-items: center; gap: 10px; margin: 0 12px 8px; padding: 7px 10px; border: 1px dashed var(--border); border-radius: var(--r-sm); font-size: 10px; color: var(--text-secondary); }
+  .import-strip .opts { display: flex; gap: 8px; margin-left: auto; font-size: 9.5px; color: var(--text-muted); }
+  .import-strip .opts label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  .import-strip input[type=checkbox] { accent-color: var(--accent); }
+  .page-stub { margin: 0 12px; background: #101318; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 12px 14px 16px; position: relative; overflow: hidden; }
+  .page-stub .gh { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #d5d7db; font-weight: 600; }
+  .page-stub .gh .logo { width: 14px; height: 14px; border-radius: 50%; background: #d5d7db; }
+  .page-stub .hero { font-size: 12.5px; color: #eceef1; margin: 10px 0 3px; font-weight: 600; }
+  .page-stub .sub { font-size: 9.5px; color: #8a8f98; }
+  .agent-cursor { position: absolute; right: 56px; top: 54px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; transition: all .4s; }
+  .agent-cursor .arrow { color: var(--accent); font-size: 13px; }
+  .agent-cursor .tag { background: var(--accent); color: var(--bg-deep); font-size: 8px; border-radius: 3px; padding: 0 4px; font-weight: 600; }
+  .focus-ring { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 3px; display: inline-block; padding: 1px 7px; font-size: 9.5px; color: #eceef1; border: 1px solid #3a3f47; }
+  .browser-foot { display: flex; align-items: center; gap: 7px; padding: 7px 12px 10px; }
+  .action-log { font-size: 9.5px; color: var(--text-muted); margin-right: auto; font-family: var(--font-mono); }
+
+  /* artifact */
+  .tabs { display: flex; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--border-subtle); }
+  .tab { padding: 6px 0; font-size: 10.5px; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab:hover { color: var(--text-secondary); }
+  .tab.active { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .pane { display: none; } .pane.active { display: block; }
+  .preview-landing { padding: 14px 16px; background: linear-gradient(135deg, #fdfaf4, #f6ead2); color: #1d1a14; }
+  .preview-landing h1 { font-size: 16px; margin: 5px 0 3px; font-family: var(--font-display); font-weight: 400; }
+  .preview-landing p { margin: 0; font-size: 10px; color: #6a5f4a; }
+  .preview-landing nav { display: flex; gap: 10px; font-size: 9px; color: #6a5f4a; }
+  .preview-landing .cta { display: inline-block; margin-top: 8px; background: #1d1a14; color: #fdfaf4; font-size: 9px; padding: 3px 9px; border-radius: 3px; }
+  .code { background: var(--bg-void); padding: 10px 12px; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); white-space: pre; overflow-x: auto; }
+  .code .tag { color: var(--info); } .code .attr { color: var(--accent); }
+
+  /* composer */
+  .composer-wrap { flex: none; padding: 10px 26px 14px; }
+  .composer { max-width: 760px; margin: 0 auto; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 9px 12px; transition: border-color .15s; }
+  .composer:focus-within { border-color: var(--border-strong); }
+  .folder-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); padding: 2px 8px; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); margin-bottom: 6px; }
+  .composer textarea { width: 100%; resize: none; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: var(--font-body); font-size: 11.5px; height: 20px; }
+  .composer textarea::placeholder { color: var(--text-faint); }
+  .composer .row2 { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .composer .row2 .ico { color: var(--text-muted); font-size: 12px; padding: 2px 4px; cursor: pointer; border-radius: var(--r-sm); }
+  .composer .row2 .ico:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .composer .row2 .chip { border: 1px solid var(--border-subtle); border-radius: 999px; padding: 2px 8px; font-size: 9.5px; color: var(--text-secondary); background: var(--bg-elevated); cursor: pointer; }
+  .composer .row2 .chip:hover { border-color: var(--border); color: var(--text-primary); }
+  .composer .row2 .chip.auto { color: var(--accent); border-color: var(--accent-dim); }
+  .composer .row2 .send { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; border: none; background: var(--bg-active); color: var(--text-faint); font-size: 12px; cursor: default; transition: all .15s; }
+  .composer .row2 .send.on { background: var(--accent); color: var(--bg-deep); cursor: pointer; }
+  .disclaimer { max-width: 760px; margin: 5px auto 0; text-align: center; font-size: 9.5px; color: var(--text-faint); }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <svg class="logo-svg" width="18" height="18" viewBox="0 0 512 512"><defs><linearGradient id="g1" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e8c49a"/><stop offset="50%" stop-color="#d4a574"/><stop offset="100%" stop-color="#b8863d"/></linearGradient></defs><circle cx="256" cy="256" r="240" fill="url(#g1)" stroke="#000" stroke-width="12"/><g transform="translate(46,0)"><path d="M 280 120 L 280 130 L 220 130 L 220 120 L 250 120 L 250 320 Q 250 380 200 400 Q 150 420 120 380 L 130 365 Q 155 395 195 380 Q 230 365 230 320 L 230 130 L 200 130 L 200 120 Z" fill="#000"/><rect x="180" y="120" width="120" height="15" rx="2" fill="#000"/></g></svg>
+  <div class="ws-chip"><span>&#128193; ~/GitHub/jelico</span><span class="plus">+</span><span>&#9662;</span></div>
+  <div class="tb-right">
+    <div class="win-btn">&#8211;</div><div class="win-btn">&#9633;</div><div class="win-btn close">&#10005;</div>
+  </div>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="logo-svg" width="22" height="22" viewBox="0 0 512 512"><defs><linearGradient id="g2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e8c49a"/><stop offset="50%" stop-color="#d4a574"/><stop offset="100%" stop-color="#b8863d"/></linearGradient></defs><circle cx="256" cy="256" r="240" fill="url(#g2)" stroke="#000" stroke-width="12"/><g transform="translate(46,0)"><path d="M 280 120 L 280 130 L 220 130 L 220 120 L 250 120 L 250 320 Q 250 380 200 400 Q 150 420 120 380 L 130 365 Q 155 395 195 380 Q 230 365 230 320 L 230 130 L 200 130 L 200 120 Z" fill="#000"/><rect x="180" y="120" width="120" height="15" rx="2" fill="#000"/></g></svg>
+      <span class="name">Jelico</span>
+      <span class="newchat" title="New chat">+</span>
+    </div>
+    <div class="search">&#128269; Search <kbd>&#8984;K</kbd></div>
+
+    <div class="section-label">Active</div>
+    <div class="chat-row active" onclick="activateRow(this)">
+      <span class="dot dot-run"></span>
+      <div class="meta"><div class="title">Tidy sidebar status</div><div class="snippet">Running tests...</div></div>
+      <span class="time">now</span>
+    </div>
+    <div class="chat-row" onclick="activateRow(this)">
+      <span class="dot dot-wait"></span>
+      <div class="meta"><div class="title">Fix login redirect bug</div><div class="snippet">Waiting for approval</div></div>
+      <span class="time">45m</span>
+    </div>
+
+    <div class="section-label">Finished</div>
+    <div class="chat-row" onclick="activateRow(this)">
+      <span class="dot dot-done"></span>
+      <div class="meta"><div class="title">Add tests for user service</div><div class="snippet">14 tests passing</div></div>
+      <span class="time">3h</span>
+    </div>
+    <div class="chat-row" onclick="activateRow(this)">
+      <span class="dot dot-err"></span>
+      <div class="meta"><div class="title">Database schema review</div><div class="snippet">Failed: migration error</div></div>
+      <span class="time">5h</span>
+    </div>
+    <div class="chat-row" onclick="activateRow(this)">
+      <span class="dot dot-idle"></span>
+      <div class="meta"><div class="title">Refactor auth module</div><div class="snippet">Reviewed 12 files</div></div>
+      <span class="time">1d</span>
+    </div>
+
+    <div class="spacer"></div>
+    <div class="side-foot">
+      <div class="avatar">SD</div>
+      <div class="who"><div class="n">Sarah Davis</div><div class="e">sarah@acme.com</div></div>
+      <span class="gear">&#9881;</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="conv-header">
+      <span class="title">Tidy sidebar status</span>
+      <span class="branch">&#9095; main</span>
+      <div class="right">
+        <span class="ring" title="Context 62%"></span>
+        <span class="ico-btn" title="Search thread">&#128269;</span>
+        <span class="ico-btn" title="Toggle canvas">&#9707;</span>
+      </div>
+    </div>
+
+    <div class="thread-scroll" id="scroll">
+      <div class="thread" id="thread">
+
+        <!-- user -->
+        <div class="row">
+          <div class="msg-user">The sidebar feels cluttered - look at how conversation status is shown and tidy it up. Keep the shimmer for in-progress ones.</div>
+        </div>
+
+        <!-- assistant turn -->
+        <div class="row assistant">
+          <span class="a-avatar"><svg class="logo-svg" width="24" height="24" viewBox="0 0 512 512"><defs><linearGradient id="g3" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e8c49a"/><stop offset="50%" stop-color="#d4a574"/><stop offset="100%" stop-color="#b8863d"/></linearGradient></defs><circle cx="256" cy="256" r="240" fill="url(#g3)" stroke="#000" stroke-width="12"/><g transform="translate(46,0)"><path d="M 280 120 L 280 130 L 220 130 L 220 120 L 250 120 L 250 320 Q 250 380 200 400 Q 150 420 120 380 L 130 365 Q 155 395 195 380 Q 230 365 230 320 L 230 130 L 200 130 L 200 120 Z" fill="#000"/><rect x="180" y="120" width="120" height="15" rx="2" fill="#000"/></g></svg></span>
+          <div class="a-body">
+
+            <div class="think" id="think">
+              <div class="think-head" onclick="document.getElementById('think').classList.toggle('open')">
+                <span class="tdots"><i></i><i></i><i></i></span> Thinking <span class="elapsed">2.1s</span>
+                <span class="chev">&#9656;</span>
+              </div>
+              <div class="think-body">The user finds the sidebar cluttered. Status shows up in three places: globals.css classes, conversationSidebarStatus.ts mapping, and inline logic in Sidebar.tsx. I should consolidate into one status meta helper, keep the shimmer only for in_progress, and check what colors are actually used before changing anything.</div>
+            </div>
+
+            <div class="tool" id="tool-search">
+              <div class="tool-row" onclick="this.parentElement.classList.toggle('open')">
+                <span class="chev">&#9656;</span><span class="ico">&#128269;</span><span><span class="verb">Searched</span> 4 files for "sidebar-conversation-status"</span><span class="dur">1.2s</span>
+              </div>
+              <div class="tool-body">
+                <div class="match"><span class="file">src/styles/globals.css</span>:<span class="ln">214</span> <span class="code">.<span class="hl">sidebar-conversation-status</span>-in_progress { ... }</span></div>
+                <div class="match"><span class="file">src/styles/globals.css</span>:<span class="ln">231</span> <span class="code">.<span class="hl">sidebar-conversation-status</span>-waiting { ... }</span></div>
+                <div class="match"><span class="file">src/components/Layout/Sidebar.tsx</span>:<span class="ln">251</span> <span class="code">const conversationStatusById = ...</span></div>
+                <div class="match"><span class="file">src/lib/conversationSidebarStatus.ts</span>:<span class="ln">18</span> <span class="code">export function getConversation<span class="hl">SidebarStatus</span>Meta(...)</span></div>
+              </div>
+            </div>
+
+            <div class="tool">
+              <div class="tool-row" onclick="this.parentElement.classList.toggle('open')">
+                <span class="chev">&#9656;</span><span class="ico">&#128196;</span><span><span class="verb">Read</span> Sidebar.tsx</span><span class="dur">0.4s</span>
+              </div>
+              <div class="tool-body">
+                <div class="snip">const status = conversationStatusById[conv.id]
+const meta = getConversationSidebarStatusMeta(status)
+<span style="color:var(--text-faint)">// 915 lines - grouping, sections, inline status logic</span></div>
+              </div>
+            </div>
+
+            <div class="prose">Found it - status logic is split across three places. I'll consolidate the mapping into <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--accent)">conversationSidebarStatus.ts</span> and let the CSS classes stay purely visual.</div>
+
+            <div class="subagent">
+              <div class="sa-head"><span class="spinner"></span><span class="sa-name">Maya</span> &middot; auditing status classes <span class="dur">12s</span><span class="hide" onclick="toggleMaya()">Hide</span></div>
+              <div class="progress" id="maya-progress"><i style="width:20%"></i></div>
+              <div class="sa-detail" id="maya-detail">
+                <div class="mini">&gt; grep -rn "status-" src/styles/globals.css</div>
+                <div class="mini">&gt; checking unused classes...</div>
+              </div>
+            </div>
+
+            <!-- permission card -->
+            <div class="card" id="perm">
+              <div class="card-head"><span>&#9881;</span><span class="card-title">Run command?</span><span class="card-badge" style="color:var(--warning)">Needs approval</span></div>
+              <div class="card-body">
+                <div class="mono cmd">npm run test -- src/lib/sidebar</div>
+                <div class="note">May access the file system and network.</div>
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-ghost" onclick="denyPerm()">Deny</button>
+                <button class="btn btn-accent" onclick="approvePerm()">Approve</button>
+              </div>
+            </div>
+
+            <!-- terminal appears after approval -->
+            <div class="card" id="term" style="display:none">
+              <div class="card-head"><span>&#62;_</span><span class="card-title term-toggle" onclick="toggleTerm()">Terminal</span><span class="card-badge">npm run test</span></div>
+              <div class="term-out" id="term-out"><span class="dim">$</span> npm run test -- src/lib/sidebar
+<span class="g">&#10003;</span> sidebar status helper
+  <span class="g">&#10003;</span> maps in_progress to shimmer (12 ms)
+  <span class="g">&#10003;</span> keeps waiting/error/done tints (8 ms)
+  <span class="g">&#10003;</span> falls back to idle (3 ms)
+<span class="g">&#10003;</span> 3 passed &middot; 0 failed &middot; 0.42s</div>
+            </div>
+
+            <!-- diff card -->
+            <div class="card">
+              <div class="card-head"><span>&#128221;</span><span class="card-title">3 files changed</span><span class="card-badge"><span style="color:var(--success)">+18</span> <span style="color:var(--error)">&minus;24</span></span></div>
+              <div style="margin-top:6px">
+                <div class="file-row" onclick="this.classList.toggle('open')"><span>&#128196;</span> conversationSidebarStatus.ts <span class="add">+12</span><span class="del">&minus;19</span></div>
+                <div class="diff-lines">
+                  <div class="dl ctx">@@ getConversationSidebarStatusMeta</div>
+                  <div class="dl minus">-  if (status === 'in_progress') return shimmerMeta</div>
+                  <div class="dl minus">-  if (status === 'waiting') return waitingMeta</div>
+                  <div class="dl plus">+  return STATUS_META[status] ?? STATUS_META.idle</div>
+                  <div class="dl plus">+  // shimmer is a CSS-only concern now</div>
+                </div>
+                <div class="file-row" onclick="this.classList.toggle('open')"><span>&#128196;</span> globals.css <span class="add">+4</span><span class="del">&minus;3</span></div>
+                <div class="diff-lines">
+                  <div class="dl minus">-.sidebar-conversation-status-processing-gold { ... }</div>
+                  <div class="dl plus">+.sidebar-conversation-status-in_progress { ... }</div>
+                </div>
+                <div class="file-row" onclick="this.classList.toggle('open')"><span>&#128196;</span> Sidebar.tsx <span class="add">+2</span><span class="del">&minus;2</span></div>
+                <div class="diff-lines">
+                  <div class="dl minus">-  const meta = inlineStatusLogic(status)</div>
+                  <div class="dl plus">+  const meta = getConversationSidebarStatusMeta(status)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- failed tool row with retry -->
+            <div class="tool" id="lint-tool">
+              <div class="tool-row" id="lint-row" style="color:var(--error)">
+                <span class="ico" style="color:var(--error)">&#9888;</span><span><span class="verb" style="color:var(--error)">Command failed</span> &middot; npm run lint &middot; exit 2</span>
+                <button class="btn btn-ghost" style="margin-left:auto;color:var(--error);border:1px solid rgba(232,92,92,.35);padding:1px 8px;font-size:9.5px" onclick="retryLint(this)">Retry</button>
+              </div>
+            </div>
+
+            <div class="prose">Tests pass and the mapping is consolidated. One lint error left - retrying it fixed a stale import.</div>
+
+            <!-- browser -->
+            <div class="card">
+              <div class="card-head"><span>&#127760;</span><span class="card-title">Browser</span><span class="card-badge"><span class="live">&#9679;</span> Live</span></div>
+              <div class="urlbar">&#128274; <span class="url">localhost:5173</span></div>
+              <div class="import-strip">
+                <span>&#8681; Signed in elsewhere? Import from Chrome</span>
+                <span class="opts">
+                  <label><input type="checkbox" checked> cookies</label>
+                  <label><input type="checkbox" checked> history</label>
+                  <label><input type="checkbox"> bookmarks</label>
+                </span>
+                <button class="btn" id="import-btn" onclick="importChrome(this)">Import</button>
+              </div>
+              <div class="page-stub">
+                <div class="gh"><span class="logo"></span> Acme</div>
+                <div class="hero">Q3 2024 Performance Report</div>
+                <div class="sub">Key insights, financial highlights, and what's ahead.</div>
+                <div style="margin-top:8px"><span class="focus-ring" id="target-btn">Download report</span></div>
+                <div class="agent-cursor" id="cursor"><span class="arrow">&#10148;</span><span class="tag" id="cursor-tag">Jelico (agent)</span></div>
+              </div>
+              <div class="browser-foot">
+                <span class="action-log" id="action-log">clicked "Download report"</span>
+                <button class="btn btn-ghost" onclick="this.textContent = this.textContent === 'Pause' ? 'Resume' : 'Pause'">Pause</button>
+                <button class="btn" id="takeover" onclick="takeOver()">Take over</button>
+              </div>
+              <div class="note" style="padding:0 12px 10px">&#128274; Imported sessions stay on this device, encrypted. The agent can browse signed in, but never reads your passwords.</div>
+            </div>
+
+            <!-- image generation -->
+            <div class="card" id="imagegen">
+              <div class="card-head"><span>&#128444;</span><span class="card-title">Image</span><span class="card-badge" id="gen-badge">gpt-image-2 &middot; ElevenLabs</span></div>
+              <div class="card-body">
+                <div class="mono cmd" style="margin-bottom:8px">"warm light sidebar mockup, amber accent, dense AI workspace UI"</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+                  <img src="mockup-light.png" alt="variation 1" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
+                  <img src="mockup-dark.png" alt="variation 2" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
+                  <img src="mockup-states-dark.png" alt="variation 3" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
+                </div>
+                <div class="note">3 variations &middot; 1024 &times; 1024 &middot; hover a variation to pin it</div>
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-ghost" onclick="toggleGenSettings()">Provider &amp; model</button>
+                <button class="btn" onclick="this.textContent='Queued'; this.disabled=true">Regenerate</button>
+                <button class="btn btn-accent" onclick="this.textContent='Inserted &#10003;'">Insert</button>
+              </div>
+              <div id="gen-settings" style="display:none;padding:0 12px 12px;border-top:1px solid var(--border-subtle);margin-top:2px">
+                <div style="display:flex;gap:8px;margin-top:10px">
+                  <label style="flex:1;font-size:9.5px;color:var(--text-muted)">PROVIDER<br>
+                    <select class="select" style="width:100%;margin-top:3px;background:var(--bg-void);border:1px solid var(--border-subtle);color:var(--text-primary);border-radius:6px;padding:5px 8px;font-family:var(--font-body);font-size:10.5px" onchange="updateGenBadge()" id="gen-provider">
+                      <option>ElevenLabs</option><option>SubQ</option><option>OpenAI-compatible</option>
+                    </select>
+                  </label>
+                  <label style="flex:1;font-size:9.5px;color:var(--text-muted)">MODEL<br>
+                    <select class="select" style="width:100%;margin-top:3px;background:var(--bg-void);border:1px solid var(--border-subtle);color:var(--text-primary);border-radius:6px;padding:5px 8px;font-family:var(--font-body);font-size:10.5px" onchange="updateGenBadge()" id="gen-model">
+                      <option>gpt-image-2</option><option>flux-3-image</option><option>gemini-3-pro-image</option><option>seedream-5.5</option>
+                    </select>
+                  </label>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end">
+                  <label style="flex:1;font-size:9.5px;color:var(--text-muted)">API KEY<br>
+                    <input type="password" class="field" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" style="margin-top:3px">
+                  </label>
+                  <button class="btn" onclick="this.textContent='Saved &#10003;'; this.style.color='var(--success)'">Save</button>
+                </div>
+                <div class="note">&#128274; Keys are stored in your OS keychain and never sent to the model.</div>
+              </div>
+            </div>
+
+            <!-- artifact -->
+            <div class="card">
+              <div class="card-head"><span>&#128230;</span><span class="card-title">Artifact &middot; landing.html</span><span class="card-badge">Preview</span></div>
+              <div class="tabs">
+                <div class="tab active" onclick="tab(this,'art-prev')">Preview</div>
+                <div class="tab" onclick="tab(this,'art-code')">Code</div>
+              </div>
+              <div class="pane active" id="art-prev">
+                <div class="preview-landing">
+                  <nav><span>&#9650; Acme</span><span>Overview</span><span>Insights</span><span>Financials</span></nav>
+                  <h1>Q3 2024 Performance Report</h1>
+                  <p>Key insights, financial highlights, and what's ahead.</p>
+                  <span class="cta">Download report</span>
+                </div>
+              </div>
+              <div class="pane" id="art-code">
+                <div class="code">&lt;<span class="tag">section</span> <span class="attr">class</span>="hero"&gt;
+  &lt;<span class="tag">h1</span>&gt;Q3 2024 Performance Report&lt;/<span class="tag">h1</span>&gt;
+  &lt;<span class="tag">p</span>&gt;Key insights, financial highlights...&lt;/<span class="tag">p</span>&gt;
+&lt;/<span class="tag">section</span>&gt;</div>
+              </div>
+            </div>
+
+            <!-- secure input -->
+            <div class="card">
+              <div class="card-head"><span>&#128274;</span><span class="card-title">Paste your API token</span><span class="card-badge">Private</span></div>
+              <div class="card-body">
+                <input class="field" id="secret" type="password" value="sk-live-xxxxxxxxxxxxxxxx" />
+                <div class="note">&#128274; Encrypted - never sent to the model.</div>
+              </div>
+              <div class="card-actions"><button class="btn" id="secret-btn" onclick="saveSecret(this)">Save securely</button></div>
+            </div>
+
+            <div class="prose">Done - status mapping consolidated, tests green, lint clean. The browser is open on the preview and the report artifact is ready to download. Anything else?</div>
+          </div>
+        </div>
+
+        <!-- second user -->
+        <div class="row">
+          <div class="msg-user">Can you also sign me into GitHub in the browser so I can push?</div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <div class="folder-chip">&#128193; ~/GitHub/jelico</div>
+        <textarea id="input" rows="1" placeholder="Harp anything e.g. Help me debug why my Python tests are failing in CI"></textarea>
+        <div class="row2">
+          <span class="ico">&#128206;</span>
+          <span class="ico">&#127760;</span>
+          <span class="ico">&#128247;</span>
+          <span class="ico">&lt;/&gt;</span>
+          <span class="chip auto" id="mode-chip" onclick="cycleMode()">&#10033; auto (responsive)</span>
+          <span class="chip" onclick="this.textContent = this.textContent.includes('Savant') ? 'ollama-cloud &middot; deepseek-v4.1' : 'subq &middot; savant-1.4'">subq &middot; savant-1.4</span>
+          <button class="send" id="send" onclick="sendMsg()">&#8593;</button>
+        </div>
+      </div>
+      <div class="disclaimer">Jelico can make mistakes. Consider checking important information.</div>
+    </div>
+  </main>
+</div>
+
+<script>
+  /* reveal rows like a live stream */
+  const rows = [...document.querySelectorAll('#thread > .row')];
+  rows.forEach((r, i) => setTimeout(() => r.classList.add('in'), 120 + i * 220));
+
+  /* sub-agent progress creeps along */
+  setTimeout(() => { const p = document.querySelector('#maya-progress > i'); if (p) p.style.width = '86%'; }, 1600);
+  setTimeout(() => {
+    const p = document.querySelector('#maya-progress > i');
+    const head = document.querySelector('.sa-head');
+    if (p) p.style.width = '100%';
+    if (head) head.innerHTML = '<span style="color:var(--success)">&#10003;</span><span class="sa-name">Maya</span> &middot; audit complete &middot; 14s<span class="dur" style="margin-left:auto;font-family:var(--font-mono);font-size:9.5px">2 unused</span>';
+  }, 4200);
+
+  function toggleMaya() {
+    const d = document.getElementById('maya-detail');
+    d.classList.toggle('hidden');
+    event.target.textContent = d.classList.contains('hidden') ? 'Show' : 'Hide';
+    event.stopPropagation();
+  }
+
+  function approvePerm() {
+    const card = document.getElementById('perm');
+    card.innerHTML = '<div class="card-head"><span>&#9881;</span><span class="card-title">Run command?</span><span class="card-badge" style="color:var(--success)">&#10003; Approved</span></div>' +
+      '<div class="card-body"><div class="mono cmd">npm run test -- src/lib/sidebar</div><div class="note">Approved for this workspace.</div></div>';
+    const term = document.getElementById('term');
+    term.style.display = 'block';
+    term.style.opacity = 0;
+    requestAnimationFrame(() => { term.style.transition = 'opacity .4s'; term.style.opacity = 1; });
+    setTimeout(() => document.getElementById('scroll').scrollTop = document.getElementById('scroll').scrollHeight, 50);
+  }
+  function denyPerm() {
+    document.getElementById('perm').style.opacity = .4;
+    document.querySelector('#perm .card-badge').textContent = 'Denied';
+    document.querySelector('#perm .card-badge').style.color = 'var(--error)';
+  }
+  function toggleTerm() { document.getElementById('term-out').classList.toggle('collapsed'); }
+
+  function retryLint(btn) {
+    const row = document.getElementById('lint-row');
+    row.innerHTML = '<span class="spinner"></span><span><span class="verb">Running</span> npm run lint</span><span class="dur">0.6s</span>';
+    setTimeout(() => {
+      row.style.color = '';
+      row.innerHTML = '<span class="ico" style="color:var(--success)">&#10003;</span><span><span class="verb">Lint passed</span> after fixing stale import</span><span class="dur">0.9s</span>';
+    }, 1100);
+  }
+
+  function importChrome(btn) {
+    btn.textContent = 'Importing...';
+    btn.disabled = true;
+    setTimeout(() => {
+      btn.textContent = 'Imported';
+      btn.style.borderColor = 'var(--success)';
+      btn.style.color = 'var(--success)';
+      document.querySelector('#action-log').textContent = 'imported 214 cookies, 1,203 history entries';
+    }, 900);
+  }
+
+  function takeOver() {
+    const btn = document.getElementById('takeover');
+    btn.textContent = 'You have control';
+    btn.style.borderColor = 'var(--success)';
+    btn.style.color = 'var(--success)';
+    document.getElementById('cursor-tag').textContent = 'You';
+    document.getElementById('cursor-tag').style.background = 'var(--success)';
+    document.getElementById('cursor').querySelector('.arrow').style.color = 'var(--success)';
+    document.getElementById('action-log').textContent = 'agent paused - your turn';
+  }
+
+  function tab(el, id) {
+    const card = el.closest('.card');
+    card.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    card.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById(id).classList.add('active');
+  }
+
+  function saveSecret(btn) {
+    document.getElementById('secret').value = '';
+    document.getElementById('secret').placeholder = '&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226; saved';
+    btn.textContent = 'Saved securely';
+    btn.style.borderColor = 'var(--success)';
+    btn.style.color = 'var(--success)';
+  }
+
+  function activateRow(el) {
+    document.querySelectorAll('.chat-row').forEach(r => r.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  const modes = ['auto (responsive)', 'plan', 'full execute', 'explore', 'review'];
+  let modeIdx = 0;
+  function cycleMode() {
+    modeIdx = (modeIdx + 1) % modes.length;
+    document.getElementById('mode-chip').textContent = (modeIdx === 0 ? '\u2733 ' : '') + modes[modeIdx];
+  }
+
+  const input = document.getElementById('input');
+  const send = document.getElementById('send');
+  input.addEventListener('input', () => {
+    send.classList.toggle('on', input.value.trim().length > 0);
+    input.style.height = '20px';
+    input.style.height = Math.min(input.scrollHeight, 80) + 'px';
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } });
+
+  function sendMsg() {
+    const v = input.value.trim();
+    if (!v) return;
+    const row = document.createElement('div');
+    row.className = 'row in';
+    row.innerHTML = '<div class="msg-user"></div>';
+    row.querySelector('.msg-user').textContent = v;
+    document.getElementById('thread').appendChild(row);
+    input.value = '';
+    send.classList.remove('on');
+    const scroll = document.getElementById('scroll');
+    setTimeout(() => scroll.scrollTop = scroll.scrollHeight, 30);
+  }
+
+  function toggleGenSettings() {
+    const s = document.getElementById('gen-settings');
+    s.style.display = s.style.display === 'none' ? 'block' : 'none';
+  }
+  function updateGenBadge() {
+    document.getElementById('gen-badge').textContent =
+      document.getElementById('gen-model').value + ' \u00b7 ' + document.getElementById('gen-provider').value;
+  }
+  function pickGen(img) {
+    document.querySelectorAll('#imagegen img').forEach(i => i.style.outline = 'none');
+    img.style.outline = '2px solid var(--accent)';
+    img.style.outlineOffset = '1px';
+  }
+</script>
+</body>
+</html>

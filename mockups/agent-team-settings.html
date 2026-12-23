@@ -1,0 +1,233 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Jelico - Agents & Teams</title>
+<style>
+  :root {
+    --bg-void: #08080a; --bg-deep: #0d0d10; --bg-surface: #141418;
+    --bg-elevated: #1a1a20; --bg-hover: #222228; --bg-active: #2a2a32;
+    --text-primary: #e8e6e3; --text-secondary: #a09a92; --text-muted: #6b6660; --text-faint: #4a4540;
+    --accent: #d4a574; --accent-bright: #e8c49a; --accent-dim: #b8863d; --accent-glow: rgba(212,165,116,.15);
+    --success: #5cb97b; --error: #e85c5c; --warning: #e8a84c; --info: #5c9ee8;
+    --border: #2a2926; --border-subtle: #1f1e1c;
+    --font-body: 'DM Sans', -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); font-size: 12px; line-height: 1.5; display: flex; overflow: hidden; }
+
+  .nav { width: 208px; min-width: 208px; background: var(--bg-deep); border-right: 1px solid var(--border-subtle); padding: 14px 10px; display: flex; flex-direction: column; }
+  .nav .back { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); padding: 6px 8px 16px; font-size: 11.5px; cursor: pointer; }
+  .nav .back .mark { color: var(--accent); font-size: 15px; }
+  .nav .group { font-size: 9.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); padding: 10px 8px 5px; }
+  .nav .item { padding: 6px 8px; border-radius: var(--r-md); color: var(--text-secondary); margin-bottom: 1px; cursor: pointer; }
+  .nav .item:hover { background: var(--bg-hover); }
+  .nav .item.active { background: var(--bg-elevated); color: var(--text-primary); }
+  .nav .item .badge { float: right; font-size: 9.5px; color: var(--text-faint); font-family: var(--font-mono); }
+
+  .content { flex: 1; overflow-y: auto; }
+  .page { max-width: 820px; margin: 0 auto; padding: 30px 34px 120px; }
+  .page-head { margin-bottom: 22px; }
+  .page-head h1 { font-size: 17px; font-weight: 600; margin: 0 0 4px; letter-spacing: .01em; }
+  .page-head p { margin: 0; color: var(--text-muted); font-size: 11.5px; max-width: 560px; }
+
+  .team-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .team-tab { border: 1px solid var(--border); background: var(--bg-surface); border-radius: 999px; padding: 4px 12px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+  .team-tab.active { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-glow); }
+  .team-bar .new { margin-left: auto; border: 1px dashed var(--border); background: transparent; border-radius: 999px; padding: 4px 12px; font-size: 11px; color: var(--text-muted); cursor: pointer; }
+
+  .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 14px; }
+  .card .row-head { display: flex; align-items: center; gap: 10px; }
+  .lead-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-glow); border: 1px solid var(--accent-dim); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .name { font-size: 13px; font-weight: 600; }
+  .sub { font-size: 10.5px; color: var(--text-muted); }
+  .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .select { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--r-sm); padding: 4px 9px; font-size: 10.5px; font-family: var(--font-body); }
+  .select.mono { font-family: var(--font-mono); font-size: 10px; }
+  .chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; font-size: 9.5px; color: var(--text-secondary); font-family: var(--font-mono); }
+  .chip.gold { border-color: var(--accent-dim); color: var(--accent); }
+  .divider { height: 1px; background: var(--border-subtle); margin: 12px 0; }
+
+  .seg { display: flex; gap: 2px; background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 3px; }
+  .seg button { flex: 1; border: none; background: transparent; color: var(--text-secondary); font-family: var(--font-body); font-size: 11px; padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; }
+  .seg button.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
+  .mode-desc { color: var(--text-muted); font-size: 10.5px; margin-top: 8px; min-height: 15px; }
+  .council-config { display: none; gap: 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+  .council-config.show { display: flex; }
+  .cfg { display: flex; flex-direction: column; gap: 3px; }
+  .cfg label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+  .cfg .value { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+
+  .section-head { display: flex; align-items: center; margin: 22px 0 10px; }
+  .section-head h2 { font-size: 12.5px; font-weight: 600; margin: 0; }
+  .section-head .count { color: var(--text-faint); font-family: var(--font-mono); font-size: 10px; margin-left: 6px; }
+  .section-head .add { margin-left: auto; position: relative; }
+  .add-btn { border: 1px solid var(--accent-dim); color: var(--accent); background: transparent; border-radius: var(--r-sm); padding: 4px 11px; font-size: 10.5px; cursor: pointer; font-family: var(--font-body); }
+  .add-btn:hover { background: var(--accent-glow); }
+  .add-menu { display: none; position: absolute; right: 0; top: 28px; z-index: 5; width: 230px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--r-md); padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .add-menu.show { display: block; }
+  .add-menu .mi { padding: 6px 9px; border-radius: var(--r-sm); cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .add-menu .mi:hover { background: var(--bg-hover); }
+  .add-menu .mi .mi-sub { margin-left: auto; font-size: 9px; color: var(--text-faint); }
+
+  .roster { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .agent-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 11px 12px; }
+  .agent-card .ac-head { display: flex; align-items: center; gap: 8px; }
+  .ac-ico { width: 22px; height: 22px; border-radius: var(--r-sm); background: var(--bg-elevated); display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .ac-name { font-size: 11.5px; font-weight: 500; }
+  .ac-model { margin: 8px 0 6px; display: flex; gap: 5px; align-items: center; }
+  .ac-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tag { font-size: 9px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+  .tag.ro { border-color: rgba(92,158,232,.4); color: var(--info); }
+  .tag.exec { border-color: rgba(232,168,76,.4); color: var(--warning); }
+  .tag.web { border-color: rgba(92,185,123,.4); color: var(--success); }
+  .switch { margin-left: auto; width: 26px; height: 15px; border-radius: 999px; background: var(--accent-dim); position: relative; cursor: pointer; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg-deep); }
+  .switch.off { background: var(--bg-active); }
+  .switch.off::after { right: auto; left: 2px; }
+
+  .savebar { position: fixed; bottom: 0; left: 208px; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px 34px; background: linear-gradient(transparent, var(--bg-void) 40%); }
+  .savebar .hint { color: var(--text-faint); font-size: 10.5px; }
+  .savebar .spacer { flex: 1; }
+  .btn { border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); border-radius: var(--r-sm); padding: 5px 14px; font-size: 11px; cursor: pointer; font-family: var(--font-body); }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--bg-deep); font-weight: 600; }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="back"><span class="mark">&#10033;</span> Back to chat</div>
+  <div class="group">Settings</div>
+  <div class="item">General</div>
+  <div class="item">Providers &amp; Models</div>
+  <div class="item active">Agents &amp; Teams</div>
+  <div class="item">Permissions</div>
+  <div class="item">Appearance</div>
+  <div class="item">Data &amp; Backup</div>
+  <div class="item">Updates</div>
+  <div class="item">About <span class="badge">v0.40.0</span></div>
+</nav>
+
+<div class="content">
+  <div class="page">
+    <div class="page-head">
+      <h1>Agents &amp; Teams</h1>
+      <p>Set the lead agent and build a roster of specialists. Each role can inherit the lead's model or bring its own, and teams decide how they work together.</p>
+    </div>
+
+    <div class="team-bar">
+      <button class="team-tab active">Core team</button>
+      <button class="team-tab">Research team</button>
+      <button class="new">+ New team</button>
+    </div>
+
+    <!-- lead -->
+    <div class="card">
+      <div class="row-head">
+        <div class="lead-avatar">&#10033;</div>
+        <div>
+          <div class="name">Jelico <span class="sub">- lead agent</span></div>
+          <div class="sub">Full toolset &middot; plans, delegates and reviews</div>
+        </div>
+        <div class="right">
+          <select class="select mono"><option>subq/subq-savant-1.4#max</option><option>ollama-cloud/deepseek-v4.1-flash:1214#high</option></select>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="seg" id="seg">
+        <button class="active" data-mode="orchestrator">Orchestrator</button>
+        <button data-mode="council">Council</button>
+        <button data-mode="swarm">Swarm</button>
+      </div>
+      <div class="mode-desc" id="mode-desc">Lead plans, delegates step by step and reviews each result before moving on. The safe default.</div>
+      <div class="council-config" id="council-config">
+        <div class="cfg"><label>Target score</label><span class="value">9.0 / 10</span></div>
+        <div class="cfg"><label>Max rounds</label><span class="value">4</span></div>
+        <div class="cfg"><label>Min reviewers</label><span class="value">3</span></div>
+        <div class="cfg"><label>Gate</label><span class="value" style="color:var(--success)">enforced</span></div>
+      </div>
+    </div>
+
+    <!-- roster -->
+    <div class="section-head">
+      <h2>Roster</h2><span class="count">4 agents</span>
+      <div class="add">
+        <button class="add-btn" onclick="document.getElementById('add-menu').classList.toggle('show')">+ Add agent</button>
+        <div class="add-menu" id="add-menu">
+          <div class="mi" onclick="addCard('Security Reviewer','&#128737;','read-only')"><span>&#128737;</span> Security Reviewer <span class="mi-sub">read-only</span></div>
+          <div class="mi" onclick="addCard('Design Critic','&#127912;','read-only')"><span>&#127912;</span> Design Critic <span class="mi-sub">read-only</span></div>
+          <div class="mi" onclick="addCard('QA Engineer','&#129514;','execute')"><span>&#129514;</span> QA Engineer <span class="mi-sub">execute</span></div>
+          <div class="mi" onclick="addCard('Docs Writer','&#128221;','read-only')"><span>&#128221;</span> Docs Writer <span class="mi-sub">read-only</span></div>
+          <div class="mi" onclick="addCard('Researcher','&#128269;','web')"><span>&#128269;</span> Researcher <span class="mi-sub">web</span></div>
+          <div class="mi" onclick="addCard('Accessibility Auditor','&#9855;','read-only')"><span>&#9855;</span> Accessibility Auditor <span class="mi-sub">read-only</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="roster" id="roster">
+      <div class="agent-card">
+        <div class="ac-head"><span class="ac-ico">&#128737;</span><span class="ac-name">Security Reviewer</span><span class="switch"></span></div>
+        <div class="ac-model"><select class="select mono"><option>inherit lead</option><option>subq/subq-savant-1.4</option></select></div>
+        <div class="ac-tags"><span class="tag ro">read-only</span><span class="tag">security-review</span></div>
+      </div>
+      <div class="agent-card">
+        <div class="ac-head"><span class="ac-ico">&#127912;</span><span class="ac-name">Design Critic</span><span class="switch"></span></div>
+        <div class="ac-model"><select class="select mono"><option>subq/subq-savant-1.4#max</option><option>inherit lead</option></select></div>
+        <div class="ac-tags"><span class="tag ro">read-only</span><span class="tag">review</span></div>
+      </div>
+      <div class="agent-card">
+        <div class="ac-head"><span class="ac-ico">&#129514;</span><span class="ac-name">QA Engineer</span><span class="switch"></span></div>
+        <div class="ac-model"><select class="select mono"><option>ollama-cloud/deepseek-v4.1-flash:1214</option><option>inherit lead</option></select></div>
+        <div class="ac-tags"><span class="tag exec">execute</span><span class="tag web">web</span></div>
+      </div>
+      <div class="agent-card">
+        <div class="ac-head"><span class="ac-ico">&#128221;</span><span class="ac-name">Docs Writer</span><span class="switch off"></span></div>
+        <div class="ac-model"><select class="select mono"><option>inherit lead</option></select></div>
+        <div class="ac-tags"><span class="tag ro">read-only</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="savebar">
+  <span class="hint">Changes apply to new tasks in this team.</span>
+  <span class="spacer"></span>
+  <button class="btn btn-ghost">Cancel</button>
+  <button class="btn btn-accent">Save team</button>
+</div>
+
+<script>
+  const desc = {
+    orchestrator: "Lead plans, delegates step by step and reviews each result before moving on. The safe default.",
+    council: "Lead does the work, then independent read-only reviewers score it. It fixes what they find and repeats until the lowest score reaches the target.",
+    swarm: "Lead splits the task into independent pieces, all workers run at once, and the lead merges their results. Best for research and parallel reads.",
+  };
+  document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#seg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('mode-desc').textContent = desc[b.dataset.mode];
+    document.getElementById('council-config').classList.toggle('show', b.dataset.mode === 'council');
+  }));
+
+  const icons = { 'Security Reviewer': '&#128737;', 'Design Critic': '&#127912;', 'QA Engineer': '&#129514;', 'Docs Writer': '&#128221;', 'Researcher': '&#128269;', 'Accessibility Auditor': '&#9855;' };
+  function addCard(name, icon, kind) {
+    const tag = kind === 'execute' ? '<span class="tag exec">execute</span>' : kind === 'web' ? '<span class="tag web">web</span>' : '<span class="tag ro">read-only</span>';
+    const el = document.createElement('div');
+    el.className = 'agent-card';
+    el.innerHTML = '<div class="ac-head"><span class="ac-ico">' + icon + '</span><span class="ac-name">' + name + '</span><span class="switch"></span></div>' +
+      '<div class="ac-model"><select class="select mono"><option>inherit lead</option></select></div>' +
+      '<div class="ac-tags">' + tag + '</div>';
+    document.getElementById('roster').appendChild(el);
+    document.getElementById('add-menu').classList.remove('show');
+  }
+  document.querySelectorAll('.switch').forEach(s => s.addEventListener('click', () => s.classList.toggle('off')));
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.add')) document.getElementById('add-menu').classList.remove('show');
+  });
+</script>
+</body>
+</html>

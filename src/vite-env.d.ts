@@ -163,6 +163,7 @@ interface Window {
       // File-based artifact operations
       getFilePath: (id: string) => Promise<{ success: boolean; filePath?: string; error?: string }>
       reveal: (id: string) => Promise<{ success: boolean; error?: string }>
+      revealPath: (filePath: string) => Promise<{ success: boolean; error?: string }>
       download: (id: string) => Promise<{ success: boolean; savedTo?: string; canceled?: boolean; error?: string }>
       getBasePath: () => Promise<{ success: boolean; basePath: string }>
     }
@@ -204,6 +205,20 @@ interface Window {
       update: (id: string, draft: AppSkillDraft) => Promise<AppSkill | null>
       delete: (id: string) => Promise<{ success: boolean }>
       importLegacy: (skills: LegacyAppSkillInput[]) => Promise<AppSkill[]>
+    }
+    agentProfiles: {
+      list: () => Promise<AgentProfile[]>
+      get: (id: string) => Promise<AgentProfile | null>
+      create: (input: AgentProfileInput) => Promise<AgentProfile>
+      update: (id: string, updates: AgentProfileUpdate) => Promise<AgentProfile | null>
+      delete: (id: string) => Promise<{ success: boolean }>
+    }
+    agentTeams: {
+      list: () => Promise<AgentTeam[]>
+      get: (id: string) => Promise<AgentTeam | null>
+      create: (input: AgentTeamInput) => Promise<AgentTeam>
+      update: (id: string, updates: AgentTeamUpdate) => Promise<AgentTeam | null>
+      delete: (id: string) => Promise<{ success: boolean }>
     }
     permissions: {
       list: (workspaceId?: string) => Promise<PermissionRecord[]>
@@ -322,6 +337,14 @@ interface LegacyAppSkillInput {
   prompt: string
   mode?: AppSkillMode
 }
+
+// Agent roster types live in shared/agentProfiles.ts so main and renderer agree.
+type AgentProfile = import('../shared/agentProfiles').AgentProfile
+type AgentProfileInput = import('../shared/agentProfiles').AgentProfileInput
+type AgentProfileUpdate = import('../shared/agentProfiles').AgentProfileUpdate
+type AgentTeam = import('../shared/agentProfiles').AgentTeam
+type AgentTeamInput = import('../shared/agentProfiles').AgentTeamInput
+type AgentTeamUpdate = import('../shared/agentProfiles').AgentTeamUpdate
 
 interface ProviderInput {
   type: ProviderConfig['type']
@@ -765,6 +788,7 @@ interface MainProcessPermissionRequest {
   description: string
   preview?: string
   workspaceId?: string
+  conversationId?: string
 }
 
 // Soul types

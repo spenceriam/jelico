@@ -9,6 +9,7 @@ import { useArtifactStore } from '../../stores/artifacts'
 import { useClarificationStore, type ClarificationRequest } from '../../stores/clarification'
 import { MessageList } from './MessageList'
 import { ChatInput } from './ChatInput'
+import { InlineApprovals } from '../Thread/InlineApprovals'
 import { ModeSelector } from '../ModeSelector/ModeSelector'
 import { WorkspaceSelector } from '../Workspace/WorkspaceSelector'
 import { ModelSelector } from '../Model/ModelSelector'
@@ -18,6 +19,7 @@ import { MutedPathsBackground } from './MutedPathsBackground'
 import welcomeBannerUrl from '../../assets/branding/jelico-banner.png'
 import { formatElapsedTime } from '../../utils/format'
 import { notifyUserEvent } from '../../lib/notifications'
+import { extensionForPath, kindForPath } from '../../../shared/fileTypes'
 
 // Minimum display time for status messages (ms)
 const MIN_STATUS_DISPLAY_MS = 600
@@ -30,6 +32,8 @@ export function ChatArea() {
     streamingToolCalls,
     streamingToolResults,
     streamingSegments,
+    reasoningContent,
+    isReasoning,
     systemNotifications,
     activeConversationId,
     regenerateLastResponse,
@@ -201,11 +205,12 @@ export function ChatArea() {
     const rawLang = String(args.language || '').toLowerCase()
     const rawTitle = String(args.title || '').toLowerCase()
     const capitalize = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value)
+    const titleKind = kindForPath(rawTitle)
 
-    if (rawType === 'html' || rawTitle.endsWith('.html') || rawTitle.endsWith('.htm')) return 'HTML page'
-    if (rawType === 'svg' || rawTitle.endsWith('.svg')) return 'SVG graphic'
-    if (rawType === 'mermaid' || rawTitle.endsWith('.mmd')) return 'diagram'
-    if (rawType === 'document') return rawTitle.endsWith('.md') ? 'markdown document' : 'document'
+    if (rawType === 'html' || titleKind === 'html') return 'HTML page'
+    if (rawType === 'svg' || titleKind === 'svg') return 'SVG graphic'
+    if (rawType === 'mermaid' || titleKind === 'mermaid') return 'diagram'
+    if (rawType === 'document') return extensionForPath(rawTitle) === 'md' ? 'markdown document' : 'document'
     if (rawType === 'code') return rawLang ? `${capitalize(rawLang)} code` : 'code'
     if (rawLang) return `${capitalize(rawLang)} code`
     return rawType || 'artifact'
@@ -576,6 +581,8 @@ export function ChatArea() {
               messages={messages}
               isStreaming={isStreaming}
               streamingContent={isStreaming ? streamingContent : undefined}
+              streamingReasoning={isStreaming && reasoningContent ? reasoningContent : undefined}
+              isReasoning={isReasoning}
               streamingStartedAt={isStreaming ? streamingStartTime : undefined}
               streamingToolCalls={isStreaming ? streamingToolCalls : undefined}
               streamingToolResults={isStreaming ? streamingToolResults : undefined}
@@ -585,6 +592,8 @@ export function ChatArea() {
               onRetryUnansweredMessage={handleRetryUnansweredMessage}
               userName={userName || undefined}
             />
+
+            <InlineApprovals />
 
             {interruptedStream && !isStreaming && (
               <div className="mt-4 rounded-lg border border-border bg-bg-surface px-3 py-2 flex items-center justify-between gap-3">

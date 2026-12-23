@@ -88,6 +88,19 @@ export function registerArtifactHandlers() {
     }
   })
 
+  // Reveal an arbitrary file path in the file manager (opened files, not artifacts)
+  ipcMain.handle('artifacts:revealPath', async (_, filePath: string) => {
+    if (typeof filePath !== 'string' || !filePath || filePath.startsWith('data:')) {
+      return { success: false, error: 'No local file path' }
+    }
+    try {
+      shell.showItemInFolder(filePath)
+      return { success: true }
+    } catch (error) {
+      return { success: false, error: String(error) }
+    }
+  })
+
   // Download artifact (save to user-chosen location)
   ipcMain.handle('artifacts:download', async (_, id: string) => {
     const artifact = artifactDb.get(id)

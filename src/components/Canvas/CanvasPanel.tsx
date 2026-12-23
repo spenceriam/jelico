@@ -1,9 +1,12 @@
 import { X, FileCode, FileText, Image, Presentation, ChevronLeft, ChevronRight, ChevronDown, File, History, FolderOpen, Trash2, Camera } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useArtifactStore, type Artifact, type ArtifactType } from '../../stores/artifacts'
+import { useArtifactStore, type Artifact } from '../../stores/artifacts'
+import { isArtifactTypeValue, labelForKind, labelForLanguage, type ArtifactType } from '../../../shared/fileTypes'
 import { useChatStore } from '../../stores/chat'
+import { useViewerStore } from '../../stores/viewer'
 import { CodeViewer } from './CodeViewer'
 import { DocumentViewer } from './DocumentViewer'
+import { FileDispatcher } from './FileDispatcher'
 import { HtmlViewer } from './HtmlViewer'
 import { MermaidViewer } from './MermaidViewer'
 
@@ -22,75 +25,23 @@ const DEFAULT_TYPE_ICON = File
 function getFileTypeLabel(artifact: Artifact): string {
   // For code artifacts, show the language
   if (artifact.type === 'code' && artifact.language) {
-    const languageLabels: Record<string, string> = {
-      javascript: 'JavaScript',
-      js: 'JavaScript',
-      typescript: 'TypeScript',
-      ts: 'TypeScript',
-      tsx: 'TypeScript React',
-      jsx: 'JavaScript React',
-      python: 'Python',
-      py: 'Python',
-      rust: 'Rust',
-      rs: 'Rust',
-      go: 'Go',
-      java: 'Java',
-      c: 'C',
-      cpp: 'C++',
-      'c++': 'C++',
-      csharp: 'C#',
-      'c#': 'C#',
-      ruby: 'Ruby',
-      rb: 'Ruby',
-      php: 'PHP',
-      swift: 'Swift',
-      kotlin: 'Kotlin',
-      kt: 'Kotlin',
-      json: 'JSON',
-      yaml: 'YAML',
-      yml: 'YAML',
-      xml: 'XML',
-      css: 'CSS',
-      scss: 'SCSS',
-      sass: 'SCSS',
-      sql: 'SQL',
-      shell: 'Shell',
-      bash: 'Bash',
-      sh: 'Shell',
-      powershell: 'PowerShell',
-      ps1: 'PowerShell',
-      markdown: 'Markdown',
-      md: 'Markdown',
-      html: 'HTML',
-      text: 'Text',
-      txt: 'Text',
-    }
-    return languageLabels[artifact.language.toLowerCase()] || artifact.language.toUpperCase()
+    return labelForLanguage(artifact.language)
   }
 
-  // For document type, check if language specifies format
+  // For document type, normalize known text/markdown languages; keep others raw
   if (artifact.type === 'document') {
     if (artifact.language) {
-      if (artifact.language.toLowerCase() === 'text' || artifact.language.toLowerCase() === 'txt') {
-        return 'Text'
-      }
-      if (artifact.language.toLowerCase() === 'markdown' || artifact.language.toLowerCase() === 'md') {
-        return 'Markdown'
+      const lower = artifact.language.toLowerCase()
+      if (lower === 'text' || lower === 'txt' || lower === 'markdown' || lower === 'md') {
+        return labelForKind(lower)
       }
       return artifact.language
     }
-    return 'Markdown' // Default for documents
+    return labelForKind('document') // Default for documents
   }
 
   // For other types, use type-specific labels
-  const typeLabels: Record<ArtifactType, string> = {
-    code: 'Code',
-    document: 'Markdown',
-    html: 'HTML',
-    svg: 'SVG',
-    mermaid: 'Mermaid',
-  }
-  return typeLabels[artifact.type] || 'File'
+  return isArtifactTypeValue(artifact.type) ? labelForKind(artifact.type) : 'File'
 }
 
 // Format date/time for display
@@ -118,6 +69,8 @@ export function CanvasPanel() {
     removeArtifact,
   } = useArtifactStore()
   const { activeConversationId } = useChatStore()
+  const openedFile = useViewerStore((state) => state.openedFile)
+  const closeFile = useViewerStore((state) => state.closeFile)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [revisionDropdownOpen, setRevisionDropdownOpen] = useState(false)
   const [revisions, setRevisions] = useState<Artifact[]>([])
@@ -264,6 +217,25 @@ export function CanvasPanel() {
       data-window-toggle="ignore"
     >
       {/* Header */}
+      {openedFile && (
+        <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <FileCode className="w-5 h-5 text-accent flex-shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-medium text-text-primary truncate">{openedFile.title}</h3>
+              <span className="text-xs text-text-muted truncate block">{openedFile.path}</span>
+            </div>
+          </div>
+          <button
+            onClick={closeFile}
+            className="p-1.5 text-text-muted hover:text-text-primary hover:bg-bg-hover rounded transition-colors"
+            title="Close file"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+      {!openedFile && (
       <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Artifact selector */}
@@ -439,10 +411,13 @@ export function CanvasPanel() {
           </button>
         </div>
       </div>
+      )}
 
       {/* Content - overflow-hidden prevents scroll issues with Monaco editor. Individual viewers handle their own scrolling. */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {displayArtifact ? (
+        {openedFile ? (
+          <FileDispatcher file={openedFile} />
+        ) : displayArtifact ? (
           <ArtifactContent key={displayArtifact.id} artifact={displayArtifact} />
         ) : conversationArtifacts.length === 0 ? (
           <EmptyState />
