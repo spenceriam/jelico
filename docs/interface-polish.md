@@ -2,7 +2,7 @@
 
 Jelico's built-in **Interface Polish** skill is a project-specific workflow for product UI and generated HTML artifacts. It favors calm density, truthful activity, accessible interaction, and review of the rendered result over decorative redesigns.
 
-The skill is defined in `shared/skills.ts` and is injected only when its metadata matches the current request. This document is the longer design and review reference; it is not automatically added to prompts.
+The skill is defined in `shared/skills.ts` and is injected into main-chat prompts when Jelico's relevance matcher selects it for the current request. It is not automatically added to sub-agent prompts. This document is the longer design and review reference; it is not automatically added to prompts.
 
 ## Product stance
 

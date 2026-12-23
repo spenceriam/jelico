@@ -6,7 +6,7 @@ Current baseline: `main` at v0.40.0. Electron main + React renderer, SQLite, Zus
 
 ## Progress (updated during the build)
 
-- [x] Dependencies installed; `tsc --noEmit` clean; `npm run test:targeted` 101/101; `npm run bundle` green.
+- [x] Dependencies installed; `tsc --noEmit` clean; `npm run test:targeted` 110/110; `npm run bundle` green.
 - [x] Phase 1 component foundation: `src/components/Thread/` - CardShell, ThinkingBlock, ToolChipGroup, ApprovalCard, TaskPlanCard, ContextCards, DiffCard, InlineApprovals + tokens-only CSS.
 - [x] Tool chips integrated into `ToolCallDisplay.tsx` (grouped calls render through ToolChipGroup; grouping/hidden rules unchanged).
 - [x] Thinking trace wired to real `reasoningContent` in the streaming view (`MessageList`).
@@ -18,7 +18,9 @@ Current baseline: `main` at v0.40.0. Electron main + React renderer, SQLite, Zus
 
 ---
 
-## Where we are (verified against the code)
+## Starting point (verified before implementation)
+
+This section records the original gaps that motivated the build plan. It is historical baseline context, not the current implementation status; see the completed-progress list above for the current state.
 
 **Thread UI**
 - Tool calls are persisted and rendered as pills inside `ToolCallDisplay.tsx`; todo panel (`TodoPanel.tsx`), sub-agent status line (`SubAgentStatusLine.tsx`), permission modal (`PermissionDialog.tsx`), clarification panel.

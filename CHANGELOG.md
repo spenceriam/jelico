@@ -13,6 +13,7 @@
 
 ### Changed
 - **Design References** — The agent-platform plan and committed HTML mockups now document the thread, document, and team foundations alongside the research behind the new interface guidance.
+- **Skill Relevance** — Common words such as “in” no longer count as meaningful intent signals, keeping interface guidance out of unrelated requests such as API schema design or HTML parser development.
 
 ## [0.39.2] - 2026-05-11
 

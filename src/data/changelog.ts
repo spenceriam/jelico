@@ -30,6 +30,9 @@ export const changelog: ChangelogEntry[] = [
         'Added agent profile and team foundations with settings, persistent storage, and spawn-time role, mode, and model resolution for sub-agents (Fixes #198)',
         'Added the built-in Interface Polish skill and design reference documentation for calm product UI, truthful agent activity, accessible interaction, restrained motion, and browser-reviewed HTML artifacts (Fixes #198)',
       ],
+      changed: [
+        'Skill relevance scoring now ignores common request stop words during metadata and instruction-preview matching so incidental words such as `in` cannot inject unrelated skills (Fixes #198)',
+      ],
     },
   },
   {

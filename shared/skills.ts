@@ -167,7 +167,7 @@ Preserve readability unless a measured tradeoff is justified.`,
       description: 'Design, review, and refine calm, truthful, accessible product interfaces and HTML artifacts.',
       whenToUse: 'Use when the user asks for UI or UX design, a visual redesign, interface polish, frontend implementation, an HTML artifact, or removal of generic AI design patterns.',
       suggestedMode: 'execute',
-      tags: ['interface', 'ui', 'ux', 'design', 'redesign', 'polish', 'frontend', 'html', 'css', 'artifact', 'anti-slop', 'chat ui'],
+      tags: ['ui', 'ux', 'frontend', 'anti-slop', 'chat ui', 'ui design', 'ux design', 'interface design', 'interface polish', 'visual design', 'web design', 'frontend design', 'dashboard', 'landing page', 'html artifact', 'html page'],
       instructions: `Build working product interfaces, not mood boards or stacks of decorative cards. Preserve the product's identity, stack, and behavior. A redesign request permits visual changes, not unrelated runtime or data-model changes.
 
 ## Start with evidence
@@ -238,6 +238,35 @@ function splitKeywords(value: string): string[] {
     .split(/[^a-z0-9+#]+/i)
     .map((part) => part.trim())
     .filter((part) => part.length >= 2)
+}
+
+const INTENT_STOP_WORDS = new Set([
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'by',
+  'for',
+  'from',
+  'in',
+  'into',
+  'is',
+  'it',
+  'of',
+  'on',
+  'or',
+  'that',
+  'the',
+  'this',
+  'to',
+  'using',
+  'with',
+])
+
+function splitIntentKeywords(value: string): string[] {
+  return splitKeywords(value).filter((part) => !INTENT_STOP_WORDS.has(part))
 }
 
 export function normalizeSkillTags(tags: string[]): string[] {
@@ -428,7 +457,7 @@ function scoreIntentMatch(skill: SkillRecord, request: string): number {
     const normalizedField = field.toLowerCase()
     if (!normalizedField) continue
 
-    for (const token of splitKeywords(normalizedRequest)) {
+    for (const token of splitIntentKeywords(normalizedRequest)) {
       if (normalizedField.includes(token)) {
         score += 1
       }
@@ -436,7 +465,7 @@ function scoreIntentMatch(skill: SkillRecord, request: string): number {
   }
 
   const instructionPreview = skill.instructions.toLowerCase().slice(0, 300)
-  for (const token of splitKeywords(normalizedRequest)) {
+  for (const token of splitIntentKeywords(normalizedRequest)) {
     if (instructionPreview.includes(token)) {
       score += 0.4
     }

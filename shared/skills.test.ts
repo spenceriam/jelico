@@ -68,7 +68,21 @@ test('built-in Interface Polish skill matches product UI and artifact design req
 
 test('Interface Polish does not match unrelated implementation requests', () => {
   const skills = getBuiltInSkillRecords()
-  const matches = findRelevantSkills(skills, 'Fix the SQLite migration rollback.', 1)
+  const requests = [
+    'Fix the SQLite migration rollback.',
+    'Design a REST API schema.',
+    'Write an HTML parser in Rust.',
+    'Redesign the database schema.',
+    'Polish this README.',
+  ]
 
-  assert.notEqual(matches[0]?.id, 'builtin:interface-polish')
+  for (const request of requests) {
+    const matches = findRelevantSkills(skills, request, skills.length)
+
+    assert.equal(
+      matches.some((skill) => skill.id === 'builtin:interface-polish'),
+      false,
+      `Interface Polish should not match: ${request}`
+    )
+  }
 })
