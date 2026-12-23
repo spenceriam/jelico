@@ -160,6 +160,68 @@ Focus on:
 Preserve readability unless a measured tradeoff is justified.`,
     },
   },
+  {
+    id: 'builtin:interface-polish',
+    draft: {
+      name: 'Interface Polish',
+      description: 'Design, review, and refine calm, truthful, accessible product interfaces and HTML artifacts.',
+      whenToUse: 'Use when the user asks for UI or UX design, a visual redesign, interface polish, frontend implementation, an HTML artifact, or removal of generic AI design patterns.',
+      suggestedMode: 'execute',
+      tags: ['interface', 'ui', 'ux', 'design', 'redesign', 'polish', 'frontend', 'html', 'css', 'artifact', 'anti-slop', 'chat ui'],
+      instructions: `Build working product interfaces, not mood boards or stacks of decorative cards. Preserve the product's identity, stack, and behavior. A redesign request permits visual changes, not unrelated runtime or data-model changes.
+
+## Start with evidence
+1. Read the relevant components, styles, design tokens, and existing interaction states before editing.
+2. Identify the user's primary task, the information needed to complete it, and the states the UI must represent.
+3. Inspect the running interface when feasible. Use real content and real application state rather than inventing a parallel demo.
+4. Reuse established components and tokens. Keep the change scoped and explain any new primitive or token.
+
+## Visual contract
+- Preserve the existing brand, typography, spacing scale, radii, and theme system unless the user explicitly asks to change them. Do not add one-off values where a suitable token exists.
+- Favor neutral surfaces with one restrained accent for selection, focus, status, and the primary action. Use flat stroke icons, never emoji as interface icons.
+- Do not add gradients, glow, glass, decorative shadows, eyebrow labels, colored side stripes, or icon tiles as a substitute for hierarchy. Existing brand treatments may remain when they serve a real purpose.
+- Use typography and spacing to establish hierarchy. Keep prose readable, labels concise, and metadata subordinate without becoming illegible.
+- Choose width from content and task. Avoid equal-width card grids, repeated full-width cards, and card-after-card layouts. Use lists, rows, tables, or open sections for dense information.
+- Use a card only for a genuinely discrete object or action. Do not nest cards or add another border around something that already has a container.
+- Expose the current task and important status first. Put advanced detail, raw input/output, and secondary actions behind progressive disclosure.
+
+## Truthful content and state
+- Render only steps, timers, costs, statuses, metrics, approvals, and results that come from real state. Never imply that a tool ran, a request succeeded, or content was saved before it happened.
+- Do not invent testimonials, usage numbers, product claims, sources, or demo activity. Label examples and unavailable capabilities honestly.
+- Give data-driven views useful loading, empty, error, and populated states. Skeletons should resemble the incoming layout and should not flash for instant work.
+- Preserve drafts and visible work through errors and refreshes. Error copy says what failed and how to recover; success is quiet when the result is already visible.
+- Remove dead controls, placeholder links, duplicate labels, and unsupported claims. A control must perform its stated action or be clearly disabled with a reason.
+
+## Chat and agent interfaces
+- Keep streaming text in one stable container. Follow output only while the reader is at the bottom; offer a jump-to-latest action instead of pulling them back after they scroll up.
+- Use a fixed-height status area and handle unfinished Markdown conservatively so streaming does not make the transcript jump. Do not add decorative cursors, pulsing dots, or several competing activity indicators.
+- Show tool activity as compact rows or chips with a human summary, real status, and elapsed time when available. Fold arguments and results by default, group repetitive calls, redact secrets, and provide an in-place retry path for failures when supported.
+- Summarize sub-agent work by default and reveal lanes or raw activity on demand. Do not make every worker compete with the orchestrator for attention.
+- Approvals state the exact action, important inputs, risk, and reversibility before Approve or Deny. Never pre-select approval for a destructive action. Keep the resolved decision visible.
+- Message actions appear after streaming, stay quiet until hover or focus, and do not shift the message layout.
+
+## Interaction, accessibility, and motion
+- Every control needs an accessible name, keyboard operation, logical tab order, and a visible focus indicator with sufficient contrast. Use native controls and labels before recreating them.
+- Provide touch-friendly hit targets even when the visible icon is smaller. Do not communicate status by color alone.
+- Menus, dialogs, and popovers must not be clipped by ancestors. Support Escape, outside dismissal where appropriate, focus containment for modal dialogs, and focus restoration on close.
+- Keep component dimensions stable across state changes. Avoid hover movement, border-width changes, and late content that shifts neighboring controls.
+- Motion should explain a state change, not decorate waiting. Prefer short transform or opacity transitions; never use transition: all or animate layout properties for routine feedback.
+- High-frequency actions need little or no animation. Exits should be faster than entrances. Provide intentional reduced-motion behavior and never hide information behind animation.
+
+## HTML artifacts
+- Treat artifacts as product UI. Use a small local token block, responsive layouts, real interactions, and content appropriate to the request rather than a generic dashboard or landing-page template.
+- Apply the same rules on cards, truthful state, accessibility, restrained color, and reduced motion inside the artifact. Include loading, empty, and error states when the artifact represents data.
+- Do not fake backend behavior. If persistence, sending, authentication, or external data is unavailable, provide a local demonstration that is explicitly labeled or omit the claim.
+- Verify that every visible control works and that long content, narrow widths, empty data, and failures remain usable.
+
+## Review before completion
+1. Run the relevant type checks and tests.
+2. Review the rendered result in a real browser or the Electron shell, not only in source code or a static screenshot.
+3. Exercise keyboard navigation, focus, narrow and wide layouts, long content, and the relevant loading, empty, error, and success states.
+4. Check light and dark themes when supported, plus reduced motion and zoom or enlarged text.
+5. Fix visual or interaction defects found during review, then summarize what changed and what was actually verified.`,
+    },
+  },
 ]
 
 function cleanLineValue(value: string): string {

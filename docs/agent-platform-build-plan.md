@@ -14,6 +14,7 @@ Current baseline: `main` at v0.40.0. Electron main + React renderer, SQLite, Zus
 - [x] Shared file-type registry: `shared/fileTypes.ts`, consumed by artifact file naming, tooling inference, Canvas labels and ChatArea labels (behavior-preserving; `bash` label shim documented).
 - [x] Document routing: viewer store (`src/stores/viewer.ts`), `FileDispatcher` + CanvasPanel routing (md/txt/code → editor, html/pdf/url → sandboxed preview, svg/mermaid/images), open-file actions for attachments and `read_file` results, path-based reveal IPC. Embedded PDF-without-URL viewer is the remaining spike.
 - [~] Agent teams: profile/team data layer (JSON store + IPC + shared types), spawn-time role resolution (role prompt merged into the sub-agent system prompt, per-profile mode and model), and the Agents & Teams settings screen (orchestrator/council/swarm, council config, role roster). Council gate and swarm scheduler still to build.
+- [x] Interface Polish: built-in design skill, focused relevance tests, and `docs/interface-polish.md` with an HTML artifact finish gate, rendered-review checklist, and source/license notes.
 
 ---
 
