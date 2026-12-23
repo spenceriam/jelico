@@ -1,3 +1,19 @@
+## [0.41.0] - 2026-12-23
+
+### Highlights
+- Chat activity is easier to scan with grouped tool actions, real thinking traces when providers supply them, and permission requests directly in the conversation.
+- Files and attachments now open in a suitable editor or preview surface instead of relying on separate type-specific handling.
+- Reusable agent profiles and a new Interface Polish skill lay the foundation for more capable teams and calmer, more reliable interface work.
+
+### New
+- **Thread Activity Cards** — Tool calls, reasoning, plans, context, diffs, and approvals now share a consistent visual language, with compact tool chips and inline approval actions that keep work in context.
+- **Document Routing** — A shared file-type system sends opened files to the right editor, preview, image, diagram, or folder-reveal action.
+- **Agent Profiles and Teams** — You can save agent roles and team configurations, and Jelico applies each profile's role instructions, mode, and model when spawning a sub-agent.
+- **Interface Polish Skill** — Jelico now has built-in guidance for designing and reviewing product interfaces and HTML artifacts, with checklists for truthful state, accessibility, responsive layout, restrained motion, and real-browser validation.
+
+### Changed
+- **Design References** — The agent-platform plan and committed HTML mockups now document the thread, document, and team foundations alongside the research behind the new interface guidance.
+
 ## [0.39.2] - 2026-05-11
 
 ### Highlights
