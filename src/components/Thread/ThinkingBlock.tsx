@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { ActivityOrb } from '../StatusIndicators'
 
 export type ThinkingStatus = 'thinking' | 'done'
 
@@ -30,16 +32,18 @@ export function ThinkingBlock({ status, summary, text = '', defaultOpen = false 
         disabled={!hasBody}
       >
         {status === 'thinking' ? (
-          <span className="tc-dots3" aria-hidden="true">
-            <i /><i /><i />
-          </span>
+          <ActivityOrb state="breathing" />
         ) : (
-          <span className="tc-think-check" aria-hidden="true">&#10003;</span>
+          <span className="tc-think-check" aria-hidden="true"><Check size={10} strokeWidth={1.8} /></span>
         )}
-        <span className={`tc-think-label ${status === 'thinking' ? 'tc-shimmer' : ''}`}>
+        <span className="tc-think-label">
           {status === 'thinking' ? 'Thinking' : summary ?? 'Thought'}
         </span>
-        {hasBody && <span className="tc-think-chev">{open ? '\u25be' : '\u25b8'}</span>}
+        {hasBody && (
+          <span className="tc-think-chev" aria-hidden="true">
+            {open ? <ChevronDown size={11} strokeWidth={1.6} /> : <ChevronRight size={11} strokeWidth={1.6} />}
+          </span>
+        )}
       </button>
       {hasBody && (
         <div className={`tc-think-body ${open ? 'tc-think-body-open' : ''}`}>

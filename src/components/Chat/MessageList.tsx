@@ -99,7 +99,7 @@ export function MessageList({
   }
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-4">
       {messages.map((message, index) => (
         <Message
           key={message.id}

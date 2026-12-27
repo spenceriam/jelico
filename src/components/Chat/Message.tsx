@@ -126,11 +126,11 @@ function UserAvatar({ name }: { name?: string }) {
   const initial = name?.trim().charAt(0).toUpperCase()
 
   return (
-    <div className="w-8 h-8 rounded-full bg-bg-elevated flex items-center justify-center flex-shrink-0">
+    <div className="w-6 h-6 rounded-full bg-bg-elevated flex items-center justify-center flex-shrink-0">
       {initial ? (
-        <span className="text-sm font-medium text-text-secondary">{initial}</span>
+        <span className="text-xs font-medium text-text-secondary">{initial}</span>
       ) : (
-        <span className="text-sm font-medium text-text-muted">U</span>
+        <span className="text-xs font-medium text-text-muted">U</span>
       )}
     </div>
   )
@@ -139,8 +139,8 @@ function UserAvatar({ name }: { name?: string }) {
 // AI avatar - "J" with accent outline
 function AIAvatar() {
   return (
-    <div className="w-8 h-8 rounded-full border-2 border-accent bg-transparent flex items-center justify-center flex-shrink-0">
-      <span className="text-sm font-semibold text-accent">J</span>
+    <div className="w-6 h-6 rounded-full border border-accent bg-transparent flex items-center justify-center flex-shrink-0">
+      <span className="text-xs font-semibold text-accent">J</span>
     </div>
   )
 }
@@ -416,7 +416,7 @@ export function Message({
     }
 
     return (
-      <div className="flex gap-4 justify-end group relative">
+      <div className="flex gap-2.5 justify-end group relative">
         {/* Timestamp - shows on hover */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
           <span className="text-xs text-text-muted">{timestamp}</span>
@@ -425,7 +425,7 @@ export function Message({
           {/* Message bubble */}
           <div
             ref={bubbleRef}
-            className="rounded-2xl px-4 py-3 bg-bg-hover text-text-primary"
+            className="rounded-xl px-3 py-2.5 bg-bg-hover text-text-primary"
             style={isEditing && editBubbleWidth ? { width: `${editBubbleWidth}px`, maxWidth: '100%' } : undefined}
           >
             {/* Show attachments first */}
@@ -775,7 +775,7 @@ export function Message({
 
   // Assistant messages
   return (
-    <div className="flex gap-4 group relative">
+    <div className="flex gap-2.5 group relative">
       {/* Timestamp - shows on hover */}
       <div className="absolute right-0 top-1 opacity-0 group-hover:opacity-100 transition-opacity">
         <span className="text-xs text-text-muted">{timestamp}</span>

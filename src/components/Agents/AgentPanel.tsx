@@ -1,15 +1,15 @@
-import { Bot, X, Pause, CheckCircle, XCircle, ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
+import { Bot, X, CheckCircle, ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useAgentStore, type SubAgent, type AgentStatus } from '../../stores/agents'
-import { BrailleLoader } from '../StatusIndicators'
+import { AgentAvatar } from './AgentAvatar'
 
-const STATUS_ICONS: Record<AgentStatus, React.ComponentType<{ className?: string }>> = {
-  pending: Pause,
-  running: Pause,
-  waiting_for_input: Pause,
-  completed: CheckCircle,
-  failed: XCircle,
-  cancelled: X,
+const STATUS_LABELS: Record<AgentStatus, string> = {
+  pending: 'Pending',
+  running: 'Working',
+  waiting_for_input: 'Waiting for input',
+  completed: 'Completed',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 }
 
 const STATUS_COLORS: Record<AgentStatus, string> = {
@@ -97,7 +97,6 @@ function AgentItem({
   onRemove: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const StatusIcon = STATUS_ICONS[agent.status]
   const statusColor = STATUS_COLORS[agent.status]
 
   const handleExpand = (e: React.MouseEvent) => {
@@ -125,16 +124,16 @@ function AgentItem({
           )}
         </button>
 
-        {/* Status icon */}
-        {agent.status === 'running' ? (
-          <BrailleLoader className={`text-sm flex-shrink-0 ${statusColor}`} />
-        ) : (
-          <StatusIcon className={`w-4 h-4 flex-shrink-0 ${statusColor}`} />
-        )}
+        <AgentAvatar
+          id={agent.id}
+          name={agent.displayName || agent.name}
+          size={32}
+          running={agent.status === 'running'}
+        />
 
         {/* Agent info */}
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-text-primary truncate">{agent.name}</div>
+          <div className="text-sm font-medium text-text-primary truncate">{agent.displayName || agent.name}</div>
           <div className="text-xs truncate">
             {agent.status === 'running' ? (
               <span className="text-text-secondary">
@@ -145,7 +144,9 @@ function AgentItem({
                 {agent.progress?.slice(-50) || 'Waiting for input...'}
               </span>
             ) : (
-              <span className="text-text-muted">{agent.task.slice(0, 50)}</span>
+              <span className={statusColor}>
+                {STATUS_LABELS[agent.status]} · {agent.task.slice(0, 50)}
+              </span>
             )}
           </div>
         </div>

@@ -3,23 +3,20 @@ import {
   Accessibility,
   AlertCircle,
   Check,
-  ClipboardCheck,
-  ClipboardList,
   FileText,
   FlaskConical,
-  GitPullRequest,
   Loader2,
   Palette,
   Plus,
   Search,
   Shield,
   Sparkles,
-  Terminal,
   Trash2,
   Users,
   X,
 } from 'lucide-react'
 import { useProviderStore } from '../../stores/providers'
+import { AgentAvatar } from '../Agents/AgentAvatar'
 import {
   type AgentProfile,
   type AgentProfileMode,
@@ -76,16 +73,7 @@ const MODE_LABELS: Record<AgentProfileMode, string> = {
   'pr-review': 'pr review',
 }
 
-const MODE_ICONS: Record<AgentProfileMode, IconComponent> = {
-  auto: Sparkles,
-  explore: Search,
-  execute: Terminal,
-  plan: ClipboardList,
-  review: ClipboardCheck,
-  'security-review': Shield,
-  'pr-review': GitPullRequest,
-}
-
+// Agent profiles use stable Libraries.dev avatars rather than mode icons.
 const CAPABILITY_TAG_STYLES: Record<CapabilityTag, string> = {
   'read-only': 'text-info',
   execute: 'text-warning',
@@ -688,7 +676,6 @@ export function AgentsSettings() {
           ) : (
             <div className="grid gap-2.5 sm:grid-cols-2">
               {profiles.map((profile) => {
-                const Icon = MODE_ICONS[profile.mode]
                 const capability = capabilityForMode(profile.mode)
                 const pending = pendingProfileIds.includes(profile.id)
                 const options =
@@ -702,9 +689,7 @@ export function AgentsSettings() {
                     className="group rounded-md border border-border-subtle bg-bg-surface p-3"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 flex-none items-center justify-center rounded bg-bg-elevated text-text-secondary">
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
+                      <AgentAvatar id={profile.id} name={profile.name} size={32} />
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
                         {profile.name}
                       </span>

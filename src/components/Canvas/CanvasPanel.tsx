@@ -218,7 +218,7 @@ export function CanvasPanel() {
     >
       {/* Header */}
       {openedFile && (
-        <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
+        <div className="h-11 flex items-center justify-between px-4 border-b border-border bg-bg-surface flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <FileCode className="w-5 h-5 text-accent flex-shrink-0" />
             <div className="min-w-0">
@@ -236,7 +236,7 @@ export function CanvasPanel() {
         </div>
       )}
       {!openedFile && (
-      <div className="h-14 flex items-center justify-between px-4 border-b border-border bg-bg-elevated flex-shrink-0">
+      <div className="h-11 flex items-center justify-between px-4 border-b border-border bg-bg-surface flex-shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Artifact selector */}
           <div className="flex items-center gap-2 relative min-w-0" ref={dropdownRef}>

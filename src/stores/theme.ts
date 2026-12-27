@@ -200,18 +200,8 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   mode: 'dark',
   colorThemeId: 'default',
 
-  get effectiveMode() {
-    const { mode } = get()
-    if (mode === 'system') {
-      return getSystemTheme()
-    }
-    return mode
-  },
-
-  get activeTheme() {
-    const { colorThemeId } = get()
-    return COLOR_THEMES.find(t => t.id === colorThemeId) || COLOR_THEMES[0]
-  },
+  effectiveMode: 'dark',
+  activeTheme: COLOR_THEMES[0],
 
   setMode: (mode) => {
     set({ mode })
@@ -230,6 +220,10 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const effectiveMode = mode === 'system' ? getSystemTheme() : mode
     const theme = COLOR_THEMES.find(t => t.id === colorThemeId) || COLOR_THEMES[0]
     const colors = effectiveMode === 'dark' ? theme.dark : theme.light
+
+    // Zustand merges state updates, so derived values must be written explicitly
+    // rather than exposed through one-time getters on the state object.
+    set({ effectiveMode, activeTheme: theme })
 
     const root = document.documentElement
 

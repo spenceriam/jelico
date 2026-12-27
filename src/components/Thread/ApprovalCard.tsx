@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { BorderBeam } from 'border-beam'
+import { ShieldAlert, AlertTriangle, ChevronDown } from 'lucide-react'
+import { useThemeStore } from '../../stores/theme'
 import { CardShell } from './CardShell'
 
 export type ApprovalState = 'pending' | 'approved' | 'denied' | 'expired'
@@ -24,11 +27,11 @@ const TOOL_TITLES: Record<string, string> = {
   execute_script: 'Run script?',
 }
 
-const STATE_BADGES: Record<ApprovalState, { label: string; color: string }> = {
-  pending: { label: 'Needs approval', color: 'var(--warning)' },
-  approved: { label: '\u2713 Approved', color: 'var(--success)' },
-  denied: { label: 'Denied', color: 'var(--error)' },
-  expired: { label: 'Expired', color: 'var(--text-muted)' },
+const STATE_BADGES: Record<ApprovalState, string> = {
+  pending: 'Needs approval',
+  approved: 'Approved',
+  denied: 'Denied',
+  expired: 'Expired',
 }
 
 /** Strip the emoji warning prefix the main process embeds in descriptions. */
@@ -56,29 +59,62 @@ export function ApprovalCard({
 }: ApprovalCardProps) {
   const badge = STATE_BADGES[state]
   const warning = cleanWarning(description)
+  const [scopeOpen, setScopeOpen] = useState(false)
+  const { effectiveMode } = useThemeStore()
+
+  useEffect(() => {
+    setScopeOpen(false)
+  }, [state, toolName, action])
 
   return (
-    <CardShell
-      icon={icon ?? <span aria-hidden="true">&#9881;</span>}
-      title={TOOL_TITLES[toolName] ?? 'Approve action?'}
-      badge={<span style={{ color: badge.color }}>{badge.label}</span>}
-      tone={state === 'pending' ? 'warning' : state === 'denied' ? 'error' : state === 'approved' ? 'success' : 'default'}
-      actions={
-        state === 'pending' ? (
-          <>
-            <button type="button" className="tc-btn tc-btn-ghost" onClick={onDeny}>Deny</button>
-            <button type="button" className="tc-btn" onClick={onAllowSession}>Allow in session</button>
-            <button type="button" className="tc-btn" onClick={onAllowProject}>Allow in project</button>
-            <button type="button" className="tc-btn tc-btn-accent" onClick={onAllowOnce}>Allow once</button>
-          </>
-        ) : undefined
-      }
+    <BorderBeam
+      size="pulse-inner"
+      colorVariant="mono"
+      active={state === 'pending'}
+      strength={0.65}
+      theme={effectiveMode}
+      className="tc-approval-beam"
     >
-      <div className="tc-approval-target tc-mono">{action}</div>
-      {warning && <div className="tc-warning">&#9888; {warning}</div>}
-      {preview && (
-        <pre className="tc-preview">{preview}</pre>
-      )}
-    </CardShell>
+      <CardShell
+        icon={icon ?? <ShieldAlert size={14} strokeWidth={1.7} aria-hidden="true" />}
+        title={TOOL_TITLES[toolName] ?? 'Approve action?'}
+        badge={<span className="tc-approval-badge">{badge}</span>}
+        tone={state === 'pending' ? 'warning' : state === 'denied' ? 'error' : state === 'approved' ? 'success' : 'default'}
+        actions={
+          state === 'pending' ? (
+            <>
+              <button type="button" className="tc-btn tc-btn-ghost" onClick={onDeny}>Deny</button>
+              <button
+                type="button"
+                className="tc-btn"
+                onClick={() => setScopeOpen((value) => !value)}
+                aria-expanded={scopeOpen}
+              >
+                {scopeOpen ? 'Fewer scopes' : 'More scopes'}
+                <ChevronDown size={11} className={scopeOpen ? 'rotate-180' : undefined} aria-hidden="true" />
+              </button>
+              <button type="button" className="tc-btn tc-btn-accent" onClick={onAllowOnce}>Allow once</button>
+              {scopeOpen && (
+                <>
+                  <button type="button" className="tc-btn" onClick={onAllowSession}>Allow in session</button>
+                  <button type="button" className="tc-btn" onClick={onAllowProject}>Allow in project</button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        <div className="tc-approval-target tc-mono">{action}</div>
+        {warning && (
+          <div className="tc-warning">
+            <AlertTriangle size={12} strokeWidth={1.7} aria-hidden="true" />
+            <span>{warning}</span>
+          </div>
+        )}
+        {preview && (
+          <pre className="tc-preview">{preview}</pre>
+        )}
+      </CardShell>
+    </BorderBeam>
   )
 }

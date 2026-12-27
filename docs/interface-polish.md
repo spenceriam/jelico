@@ -117,6 +117,7 @@ Reviewed on 2026-12-23. These sources informed the rule set; the Jelico skill an
 | --- | --- | --- |
 | [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) | Interaction, animation, typography, and accessibility review guidance | MIT |
 | [Emil Kowalski's skills](https://github.com/emilkowalski/skills) | Restrained interface and motion review | MIT |
+| [Libraries.dev](https://github.com/Jakubantalik/Libraries.dev) | Activity indicators, pending-approval emphasis, and specialist avatars | UI packages are MIT; Pro/Studio and on-device model licenses are separate |
 | [Impeccable](https://github.com/pbakaus/impeccable) | Product-oriented Operate guidance, craft floors, and Electron/browser audit ideas | Apache-2.0 |
 | [Hallmark](https://github.com/Nutlope/hallmark) | Mechanical anti-slop checks, component states, and the distinction between app and landing-page rules | MIT |
 | [Taste Skill](https://github.com/Leonxlnx/taste-skill) | Typography, spacing, visual restraint, copy checks, and browser review | MIT |

@@ -921,11 +921,11 @@ export function SingleToolCallDisplay({
   }, [toolCall.id])
 
   return (
-    <div className="border border-border rounded-lg overflow-hidden bg-bg-deep">
+    <div className="border-b border-border-subtle last:border-b-0 overflow-hidden bg-transparent">
       {/* Header */}
       <button
         onClick={isExpandable ? () => setExpanded(!expanded) : undefined}
-        className={`w-full flex items-center gap-2 px-3 py-2 text-left ${
+        className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left ${
           isExpandable ? 'hover:bg-bg-hover transition-colors' : ''
         } ${processingToneClass}`}
       >

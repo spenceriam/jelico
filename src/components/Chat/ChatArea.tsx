@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useMemo, useCallback, useLayoutEffect } from 'react'
-import { Settings, Settings2, Loader2 } from 'lucide-react'
+import { Settings, Settings2 } from 'lucide-react'
 import { useChatStore } from '../../stores/chat'
 import { useProviderStore } from '../../stores/providers'
 import { useUIStore } from '../../stores/ui'
@@ -10,10 +10,10 @@ import { useClarificationStore, type ClarificationRequest } from '../../stores/c
 import { MessageList } from './MessageList'
 import { ChatInput } from './ChatInput'
 import { InlineApprovals } from '../Thread/InlineApprovals'
-import { ModeSelector } from '../ModeSelector/ModeSelector'
+// Behavior mode is integrated into the composer footer.
 import { WorkspaceSelector } from '../Workspace/WorkspaceSelector'
 import { ModelSelector } from '../Model/ModelSelector'
-import { ShimmerText, BrailleLoader } from '../StatusIndicators'
+import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
 import { TodoPanel } from '../Todo/TodoPanel'
 import { MutedPathsBackground } from './MutedPathsBackground'
 import welcomeBannerUrl from '../../assets/branding/jelico-banner.png'
@@ -514,15 +514,27 @@ export function ChatArea() {
           })()
         : processingMessage || 'Processing...'
 
+  const pendingBottomTool = streamingToolCalls.find((toolCall) =>
+    !streamingToolResults.some((result) => result.toolCallId === toolCall.id)
+  )
+  const bottomActivityToolName = toolInputProgress?.toolName ?? pendingBottomTool?.name
+  const bottomActivityState = bottomActivityToolName
+    ? activityStateForTool(bottomActivityToolName)
+    : isCompacting
+      ? 'solving'
+      : isReasoning
+        ? 'breathing'
+        : streamingContent
+          ? 'composing'
+          : 'working'
+
   // Show new chat UI when no conversation selected OR empty conversation
   const showNewChatUI = !activeConversationId || (messages.length === 0 && !isStreaming)
   const chatFontScale = chatFontPt / 10.5
   const chatContainerClass = canvasOpen
     ? 'max-w-3xl mx-auto py-6 px-4'
     : 'w-full py-6 px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
-  const footerContainerClass = canvasOpen
-    ? 'max-w-3xl mx-auto px-4'
-    : 'w-full px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
+  const footerContainerClass = 'w-full max-w-3xl mx-auto px-4'
   const welcomeContainerClass = canvasOpen
     ? 'w-full max-w-3xl mx-auto px-4'
     : 'w-full px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
@@ -636,11 +648,11 @@ export function ChatArea() {
                 className="sticky z-10 flex items-center gap-2 mt-4 py-1 bg-bg-void"
                 style={{ bottom: todoPanelHeight > 0 ? `${todoPanelHeight + 8}px` : '0px' }}
               >
-                <BrailleLoader className="text-accent status-line-loader" />
+                <ActivityOrb state={bottomActivityState} />
                 <div className="flex items-center gap-1.5">
-                  <ShimmerText className="text-sm text-text-secondary">
+                  <span className="text-sm text-text-secondary">
                     {bottomStatusMessage}
-                  </ShimmerText>
+                  </span>
                   {isStreaming && streamingStartTime && (
                     <span className="text-sm text-text-muted">
                       ({formatElapsedTime(Date.now() - streamingStartTime)})
@@ -669,10 +681,7 @@ export function ChatArea() {
       {/* Input area */}
       <div className="pane-surface border-t border-border">
         <div className={`${footerContainerClass} pt-0 pb-0`}>
-          {/* Mode selector rail flush to top separator */}
-          <div className="-mx-4 px-4 py-0">
-            <ModeSelector flatTop />
-          </div>
+          {/* Mode selection lives inside the composer footer. */}
 
           <div className="pt-2">
             <ChatInput
@@ -1265,10 +1274,7 @@ function NewChatView({ disabled, isStreaming }: NewChatViewProps) {
         )}
       </div>
 
-      {/* Mode selector */}
-      <div className="relative z-10 flex justify-center">
-        <ModeSelector />
-      </div>
+      {/* Behavior mode is available in the composer footer. */}
 
       {/* Workspace, Model selector, and Settings */}
       <div className="relative z-30 flex justify-center items-center gap-3">
@@ -1320,10 +1326,10 @@ function NewChatView({ disabled, isStreaming }: NewChatViewProps) {
       {/* Processing indicator - show during first message send */}
       {isStreaming && (
         <div className="relative z-10 flex items-center justify-center gap-2 mb-4">
-          <Loader2 className="w-4 h-4 text-accent animate-spin" />
-          <ShimmerText className="text-sm">
+          <ActivityOrb state="connecting" />
+          <span className="text-sm">
             Starting conversation...
-          </ShimmerText>
+          </span>
         </div>
       )}
 

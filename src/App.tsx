@@ -31,7 +31,7 @@ import { ToastViewport } from './components/Feedback/ToastViewport'
 import { ContextMenu, type ContextMenuItem } from './components/Common/ContextMenu'
 
 // Default and constraints for canvas panel width
-const DEFAULT_CANVAS_WIDTH = 500
+const DEFAULT_CANVAS_WIDTH = 400
 const MIN_CANVAS_WIDTH = 300
 const MIN_CHAT_WIDTH = 400
 const WINDOW_DRAG_START_THRESHOLD = 2

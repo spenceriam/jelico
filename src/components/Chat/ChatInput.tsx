@@ -6,6 +6,7 @@ import { useProviderStore } from '../../stores/providers'
 import { useContextStore } from '../../stores/context'
 import { getQueuePanelConversationKey, getQueuedMessagePreview } from '../../lib/chatQueuePanel'
 import { ReasoningSelector } from '../Model/ReasoningSelector'
+import { ModeSelector } from '../ModeSelector/ModeSelector'
 // Speech-to-text disabled - WASM crashes on Windows ARM64
 // import { speechClient } from '../../lib/speechClient'
 
@@ -311,7 +312,7 @@ export function ChatInput({
 
     textarea.style.height = 'auto'
     // Keep welcome/new-chat composer roomy, but use a shorter default height in active chat.
-    const minHeight = centered ? 92 : 64
+    const minHeight = centered ? 76 : 56
     const maxHeight = centered ? 240 : 192
     if (!content) {
       textarea.style.height = `${minHeight}px`
@@ -1058,11 +1059,11 @@ export function ChatInput({
       {/* Main input container */}
       <div
         className={`flex flex-col bg-bg-elevated border transition-colors ${
-          centered ? 'rounded-xl' : isQueueDocked ? 'rounded-t-none rounded-b-none' : 'rounded-t-xl rounded-b-none'
+          centered || !isQueueDocked ? 'rounded-xl' : 'rounded-t-none rounded-b-none'
         } ${
           isDragging
             ? 'border-accent border-dashed bg-accent/5'
-            : 'border-accent hover:border-accent-bright focus-within:border-accent-bright'
+            : 'border-border hover:border-border-strong focus-within:border-accent'
         }`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -1089,7 +1090,7 @@ export function ChatInput({
             autoFocus
             rows={2}
             className={`block w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none resize-none focus:outline-none focus:ring-0 border-none leading-6 px-1 pt-1 pb-4 scroll-pt-2 scroll-pb-4 overflow-y-auto select-text ${
-              centered ? 'min-h-[92px] max-h-[240px]' : 'min-h-[64px] max-h-[192px]'
+              centered ? 'min-h-[76px] max-h-[240px]' : 'min-h-[56px] max-h-[192px]'
             }`}
           />
         </div>
@@ -1098,8 +1099,8 @@ export function ChatInput({
         <div className="mx-3 border-t border-border-subtle" />
 
         {/* Bottom controls + guidance row */}
-        <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-[0.75em] py-[0.6em]">
-          <div className="flex items-center justify-start">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-[0.75em] py-[0.6em]">
+          <div className="flex items-center justify-start gap-1">
             <button
               onClick={openFilePicker}
               className="p-[0.45em] text-text-muted hover:text-text-secondary transition-colors rounded-lg hover:bg-bg-hover"
@@ -1107,6 +1108,7 @@ export function ChatInput({
             >
               <Paperclip className="w-[1.15em] h-[1.15em]" />
             </button>
+            <ModeSelector dropdown />
           </div>
 
           <div

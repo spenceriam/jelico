@@ -17,8 +17,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 9px 12px;
   min-height: 34px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .tc-card-head.tc-clickable { cursor: pointer; user-select: none; }
@@ -56,6 +62,8 @@
 }
 
 .tc-chev {
+  display: inline-flex;
+  align-items: center;
   font-size: 9px;
   color: var(--text-faint);
   transition: transform 0.15s ease;
@@ -75,9 +83,14 @@
 
 .tc-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
   justify-content: flex-end;
   padding: 0 12px 10px;
+}
+
+.tc-card-actions .tc-btn {
+  white-space: nowrap;
 }
 
 .tc-card-footer {
@@ -107,6 +120,10 @@
 }
 
 .tc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-elevated);
@@ -150,34 +167,31 @@
 
 /* ---------- Thinking block (02) ---------- */
 
-.tc-think { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: rgba(20, 20, 24, 0.4); margin: 2px 0 10px; overflow: hidden; }
-.tc-think-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 11px; background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 11px; font-family: inherit; text-align: left; }
+.tc-think { margin: 2px 0 6px; overflow: hidden; }
+.tc-think-head { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 30px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; color: var(--text-muted); font-size: 11px; font-family: inherit; text-align: left; }
 .tc-think-head:disabled { cursor: default; }
-.tc-think-head:hover:not(:disabled) { color: var(--text-secondary); }
+.tc-think-head:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-secondary); }
 .tc-think-label { min-width: 0; }
 .tc-think-chev { margin-left: auto; font-size: 9px; color: var(--text-faint); }
 
-.tc-dots3 { display: inline-flex; gap: 3px; }
-.tc-dots3 i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--accent); animation: tc-blink 1.2s infinite; }
-.tc-dots3 i:nth-child(2) { animation-delay: 0.2s; }
-.tc-dots3 i:nth-child(3) { animation-delay: 0.4s; }
-@keyframes tc-blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
-
-.tc-shimmer { background: linear-gradient(90deg, var(--text-muted) 25%, var(--text-primary) 50%, var(--text-muted) 75%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: tc-shim 1.4s linear infinite; }
-@keyframes tc-shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+/* Status text stays stable while the orb carries the single activity signal. */
 
 .tc-think-check { color: var(--success); font-size: 9px; width: 10px; }
 
 .tc-think-body { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 0.3s ease, opacity 0.25s ease; }
 .tc-think-body-open { max-height: 320px; opacity: 1; }
-.tc-think-inner { border-top: 1px solid var(--border-subtle); padding: 8px 11px 9px; font-size: 11px; color: var(--text-muted); line-height: 1.75; }
+.tc-think-inner { padding: 4px 8px 6px 33px; font-size: 11px; color: var(--text-muted); line-height: 1.7; }
 .tc-tw { opacity: 0; animation: tc-fade-in 0.45s ease forwards; }
 @keyframes tc-fade-in { to { opacity: 1; } }
 
 /* ---------- Approval card (04/05) ---------- */
 
+.tc-approval-beam { max-width: 560px; margin: 6px 0 10px; border-radius: var(--radius-md); }
+.tc-approval-beam .tc-card { margin: 0; }
+.tc-approval-badge { color: var(--text-primary); }
 .tc-approval-target { background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 5px 9px; color: var(--text-secondary); word-break: break-all; }
-.tc-warning { margin-top: 6px; font-size: 10px; color: var(--warning); }
+.tc-warning { display: flex; align-items: flex-start; gap: 5px; margin-top: 6px; font-size: 10px; color: var(--warning); }
+.tc-warning svg { flex: none; margin-top: 1px; }
 .tc-preview { margin: 6px 0 0; background: var(--bg-void); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 8px; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); max-height: 140px; overflow: auto; white-space: pre-wrap; }
 
 /* ---------- Task plan (09) ---------- */
@@ -220,22 +234,21 @@
 /* ---------- Tool chip group (07) ---------- */
 
 .tc-tools { margin: 4px 0 10px; }
-.tc-tools-head { display: flex; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-family: inherit; font-size: 11px; padding: 3px 0; }
-.tc-tools-head:hover { color: var(--text-primary); }
+.tc-tools-head { display: flex; align-items: center; gap: 7px; background: none; border: none; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-secondary); font-family: inherit; font-size: 11px; padding: 3px 6px; }
+.tc-tools-head:hover { background: var(--bg-hover); color: var(--text-primary); }
 .tc-tools-live { color: var(--accent); font-size: 10px; }
 .tc-tools-failed { color: var(--error); font-size: 10px; }
 .tc-tools-list { max-height: 0; overflow: hidden; opacity: 0; margin-top: 0; transition: max-height 0.3s ease, opacity 0.25s ease, margin-top 0.3s ease; }
 .tc-tools-open .tc-tools-list { max-height: 720px; opacity: 1; margin-top: 6px; }
 
-.tc-chip { margin: 2px 0; }
-.tc-chip-row { display: flex; align-items: center; gap: 8px; width: 100%; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 5px 9px; font-family: inherit; font-size: 10.5px; color: var(--text-secondary); cursor: pointer; text-align: left; }
-.tc-chip-row:hover { border-color: var(--border); color: var(--text-primary); }
-.tc-chip-status { width: 13px; display: inline-flex; justify-content: center; flex: none; }
+.tc-chip { margin: 0; }
+.tc-chip-row { display: flex; align-items: center; gap: 7px; width: 100%; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 3px 6px; font-family: inherit; font-size: 10.5px; color: var(--text-secondary); cursor: pointer; text-align: left; }
+.tc-chip-row:hover { background: var(--bg-elevated); color: var(--text-primary); }
+.tc-chip-status { width: 20px; display: inline-flex; justify-content: center; flex: none; }
 .tc-chip-ok { color: var(--success); font-size: 9px; }
 .tc-chip-fail { color: var(--error); font-size: 9px; }
 .tc-chip-canceled { color: var(--text-faint); }
-.tc-chip-spinner { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--bg-active); border-top-color: var(--accent); animation: tc-spin 0.8s linear infinite; }
-@keyframes tc-spin { to { transform: rotate(360deg); } }
+/* Running tool rows share the same Libraries.dev activity language as chat status. */
 .tc-chip-label { color: var(--text-secondary); }
 .tc-chip-target { color: var(--text-primary); background: var(--bg-void); border-radius: 4px; padding: 0 6px; font-size: 9.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-chip-duration { margin-left: auto; font-family: var(--font-mono); font-size: 9px; color: var(--text-faint); }
@@ -264,3 +277,26 @@
 .tc-dl-add { color: var(--success); background: rgba(92, 185, 123, 0.06); }
 .tc-dl-del { color: var(--error); background: rgba(232, 92, 92, 0.06); }
 .tc-dl-ctx { color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-card-body,
+  .tc-card-body-open,
+  .tc-think-body,
+  .tc-think-body-open,
+  .tc-tools-list,
+  .tc-chip-body,
+  .tc-diff-lines,
+  .tc-diff-lines-open,
+  .tc-chev {
+    transition: none;
+  }
+
+  .tc-tw {
+    opacity: 1;
+    animation: none;
+  }
+
+  .tc-todo-active {
+    animation: none;
+  }
+}

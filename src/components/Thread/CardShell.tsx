@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import './thread-cards.css'
 
 export type CardTone = 'default' | 'warning' | 'error' | 'success'
@@ -16,11 +17,7 @@ export interface CardShellProps {
   className?: string
 }
 
-/**
- * Base shell for every in-thread card.
- * One anatomy for approvals, plans, diffs, context and artifacts:
- * header (icon + title + badge), animated body, optional actions and footer.
- */
+/** Shared card anatomy with a keyboard-operable disclosure when collapsible. */
 export function CardShell({
   icon,
   title,
@@ -34,24 +31,38 @@ export function CardShell({
   className = '',
 }: CardShellProps) {
   const [open, setOpen] = useState(defaultOpen)
+  const bodyId = useId()
   const expanded = collapsible ? open : true
+
+  const contents = (
+    <>
+      {icon && <span className="tc-card-icon">{icon}</span>}
+      <span className="tc-card-title">{title}</span>
+      {badge && <span className="tc-card-badge">{badge}</span>}
+      {collapsible && (
+        <span className={`tc-chev ${expanded ? 'tc-chev-open' : ''}`} aria-hidden="true">
+          <ChevronRight size={11} strokeWidth={1.6} />
+        </span>
+      )}
+    </>
+  )
 
   return (
     <section className={`tc-card tc-tone-${tone} ${className}`}>
-      <header
-        className={`tc-card-head ${collapsible ? 'tc-clickable' : ''}`}
-        onClick={collapsible ? () => setOpen((v) => !v) : undefined}
-      >
-        {icon && <span className="tc-card-icon">{icon}</span>}
-        <span className="tc-card-title">{title}</span>
-        {badge && <span className="tc-card-badge">{badge}</span>}
-        {collapsible && (
-          <span className={`tc-chev ${expanded ? 'tc-chev-open' : ''}`} aria-hidden="true">
-            &#9656;
-          </span>
-        )}
-      </header>
-      <div className={`tc-card-body ${expanded ? 'tc-card-body-open' : ''}`}>
+      {collapsible ? (
+        <button
+          type="button"
+          className="tc-card-head tc-clickable"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+        >
+          {contents}
+        </button>
+      ) : (
+        <div className="tc-card-head">{contents}</div>
+      )}
+      <div id={bodyId} className={`tc-card-body ${expanded ? 'tc-card-body-open' : ''}`}>
         <div className="tc-card-body-inner">{children}</div>
       </div>
       {actions && <div className="tc-card-actions">{actions}</div>}

@@ -4,9 +4,10 @@ import { useChatStore } from '../../stores/chat'
 
 interface ModeSelectorProps {
   flatTop?: boolean
+  dropdown?: boolean
 }
 
-export function ModeSelector({ flatTop = false }: ModeSelectorProps) {
+export function ModeSelector({ flatTop = false, dropdown = false }: ModeSelectorProps) {
   const { mode, setMode, modeTransitioning } = useChatStore()
   const behaviorMode = normalizeBehaviorMode(mode)
   const [animatingMode, setAnimatingMode] = useState<BehaviorMode | null>(null)
@@ -26,7 +27,7 @@ export function ModeSelector({ flatTop = false }: ModeSelectorProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Tab to cycle forward, Shift+Tab to cycle backward
-      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!dropdown && e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // Don't intercept if focus is on an input element
         const activeElement = document.activeElement
         if (
@@ -71,7 +72,24 @@ export function ModeSelector({ flatTop = false }: ModeSelectorProps) {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [behaviorMode, setMode])
+  }, [behaviorMode, setMode, dropdown])
+
+  if (dropdown) {
+    return (
+      <select
+        aria-label="Behavior mode"
+        value={behaviorMode}
+        disabled={modeTransitioning}
+        onChange={(event) => setMode(event.target.value as BehaviorMode)}
+        className="h-7 max-w-28 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-text-secondary outline-none hover:bg-bg-hover hover:text-text-primary focus-visible:border-accent"
+        title={behaviorModes[behaviorMode].description}
+      >
+        {Object.values(behaviorModes).map((item) => (
+          <option key={item.id} value={item.id}>{item.name} ({item.shortcut})</option>
+        ))}
+      </select>
+    )
+  }
 
   return (
     <div className="flex items-center justify-center w-full">

@@ -6,7 +6,7 @@ Current baseline: `main` at v0.40.0. Electron main + React renderer, SQLite, Zus
 
 ## Progress (updated during the build)
 
-- [x] Dependencies installed; `tsc --noEmit` clean; `npm run test:targeted` 110/110; `npm run bundle` green.
+- [x] Dependencies installed; `tsc --noEmit` clean; `npm run test:targeted` 112/112; `npm run bundle` green.
 - [x] Phase 1 component foundation: `src/components/Thread/` - CardShell, ThinkingBlock, ToolChipGroup, ApprovalCard, TaskPlanCard, ContextCards, DiffCard, InlineApprovals + tokens-only CSS.
 - [x] Tool chips integrated into `ToolCallDisplay.tsx` (grouped calls render through ToolChipGroup; grouping/hidden rules unchanged).
 - [x] Thinking trace wired to real `reasoningContent` in the streaming view (`MessageList`).
@@ -15,6 +15,7 @@ Current baseline: `main` at v0.40.0. Electron main + React renderer, SQLite, Zus
 - [x] Document routing: viewer store (`src/stores/viewer.ts`), `FileDispatcher` + CanvasPanel routing (md/txt/code → editor, html/pdf/url → sandboxed preview, svg/mermaid/images), open-file actions for attachments and `read_file` results, path-based reveal IPC. Embedded PDF-without-URL viewer is the remaining spike.
 - [~] Agent teams: profile/team data layer (JSON store + IPC + shared types), spawn-time role resolution (role prompt merged into the sub-agent system prompt, per-profile mode and model), and the Agents & Teams settings screen (orchestrator/council/swarm, council config, role roster). Council gate and swarm scheduler still to build.
 - [x] Interface Polish: built-in design skill, focused relevance tests, and `docs/interface-polish.md` with an HTML artifact finish gate, rendered-review checklist, and source/license notes.
+- [x] Libraries.dev pass: complete interactive mockup catalog plus selective Thinking Orb, pending-approval Border Beam, and specialist Bot Avatar integration; heavier effects and separately licensed models remain excluded.
 
 ---
 

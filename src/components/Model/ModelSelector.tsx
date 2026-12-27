@@ -192,7 +192,7 @@ export function ModelSelector({ compact = false }: ModelSelectorProps) {
         onClick={() => setDropdownOpen((open) => !open)}
         className={`flex items-center gap-[0.4em] ${
           compact ? 'px-[0.85em] py-[0.45em] text-sm' : 'px-[0.9em] py-[0.45em] text-sm'
-        } leading-tight text-text-secondary hover:text-text-primary bg-bg-elevated rounded-lg transition-colors`}
+        } leading-tight text-text-secondary hover:text-text-primary bg-transparent hover:bg-bg-elevated border border-transparent rounded-lg transition-colors`}
       >
         <span className="flex-1 min-w-0 whitespace-normal break-all text-left leading-tight">
           {displayLabel}

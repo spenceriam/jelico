@@ -70,7 +70,7 @@ const getInitialAppFontPt = (): number => {
     return clampPointSize(parsedPt)
   }
   // Default tuned preset.
-  return 8.5
+  return 9
 }
 
 const getInitialChatFontPt = (): number => {
@@ -88,7 +88,7 @@ const getInitialChatFontPt = (): number => {
     return clampPointSize(parsedScale * 10.5)
   }
 
-  return 8.5
+  return 9
 }
 
 const getInitialArtifactDocumentFontPt = (): number => {

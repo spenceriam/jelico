@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
 
 export type ToolChipStatus = 'running' | 'done' | 'failed' | 'canceled'
 
@@ -28,11 +30,10 @@ export interface ToolChipGroupProps {
   defaultOpen?: boolean
 }
 
-const STATUS_ICON: Record<ToolChipStatus, ReactNode> = {
-  running: <span className="tc-chip-spinner" aria-label="Running" />,
-  done: <span className="tc-chip-ok" aria-label="Done">&#10003;</span>,
-  failed: <span className="tc-chip-fail" aria-label="Failed">&#9888;</span>,
-  canceled: <span className="tc-chip-canceled" aria-label="Canceled">&#8212;</span>,
+const STATUS_ICON: Record<Exclude<ToolChipStatus, 'running'>, ReactNode> = {
+  done: <Check className="tc-chip-ok" size={11} strokeWidth={1.8} role="img" aria-label="Done" />,
+  failed: <AlertTriangle className="tc-chip-fail" size={11} strokeWidth={1.7} role="img" aria-label="Failed" />,
+  canceled: <Minus className="tc-chip-canceled" size={11} strokeWidth={1.7} role="img" aria-label="Canceled" />,
 }
 
 function formatDuration(ms?: number): string | null {
@@ -63,7 +64,7 @@ export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolCh
   return (
     <div className={`tc-tools ${open ? 'tc-tools-open' : ''}`}>
       <button type="button" className="tc-tools-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="tc-chev">{open ? '\u25be' : '\u25b8'}</span>
+        <span className="tc-chev" aria-hidden="true">{open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
         <span>{items.length} tool call{items.length === 1 ? '' : 's'}</span>
         {running > 0 && <span className="tc-tools-live">{running} running</span>}
         {failed > 0 && <span className="tc-tools-failed">{failed} failed</span>}
@@ -75,12 +76,26 @@ export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolCh
           const duration = formatDuration(item.durationMs)
           return (
             <div key={item.id} className={`tc-chip ${isOpen ? 'tc-chip-open' : ''}`}>
-              <button type="button" className="tc-chip-row" onClick={() => toggleItem(item.id)} aria-expanded={isOpen}>
-                <span className="tc-chip-status">{STATUS_ICON[item.status]}</span>
+              <button
+                type="button"
+                className="tc-chip-row"
+                onClick={() => toggleItem(item.id)}
+                aria-expanded={isOpen}
+                aria-busy={item.status === 'running'}
+              >
+                <span className="tc-chip-status">
+                  {item.status === 'running'
+                    ? <ActivityOrb state={activityStateForTool(item.name)} label={`${item.label} running`} />
+                    : STATUS_ICON[item.status]}
+                </span>
                 <span className="tc-chip-label">{item.label}</span>
                 {item.target && <span className="tc-chip-target tc-mono">{item.target}</span>}
                 {duration && <span className="tc-chip-duration">{duration}</span>}
-                {item.detail && <span className="tc-chev">{isOpen ? '\u25be' : '\u25b8'}</span>}
+                {item.detail && (
+                  <span className="tc-chev" aria-hidden="true">
+                    {isOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                  </span>
+                )}
               </button>
               {item.detail && (
                 <div className={`tc-chip-body ${isOpen ? 'tc-chip-body-open' : ''}`}>

@@ -576,20 +576,20 @@ export function Sidebar() {
     <div className="pane-surface relative w-64 border-r border-border flex flex-col">
 
       {/* Header */}
-      <div className="p-4">
+      <div className="px-3 pb-1 pt-3">
         <img
           src={sidebarBrandUrl}
           alt="Jelico"
           draggable={false}
-          className="h-[3.9rem] w-auto max-w-[332px] object-contain"
+          className="h-8 w-auto max-w-[332px] object-contain"
         />
       </div>
 
       {/* New chat button */}
-      <div className="p-3">
+      <div className="px-2 pb-2">
         <button
           onClick={handleNewChat}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
+          className="w-full flex h-8 items-center gap-2 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
         >
           <Plus className="w-4 h-4" />
           New chat
@@ -876,10 +876,10 @@ export function Sidebar() {
       </div>
 
       {/* Settings */}
-      <div className="p-3">
+      <div className="p-2">
         <button
           onClick={() => openSettings()}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
+          className="w-full flex h-8 items-center gap-2 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
         >
           <Settings className="w-4 h-4" />
           Settings

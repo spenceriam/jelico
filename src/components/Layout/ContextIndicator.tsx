@@ -11,7 +11,7 @@ import { useContextStore } from '../../stores/context'
 import { useProviderStore } from '../../stores/providers'
 import { useThemeStore } from '../../stores/theme'
 import { useUIStore } from '../../stores/ui'
-import { BrailleLoader } from '../StatusIndicators'
+import { ActivityOrb } from '../StatusIndicators'
 
 export function ContextIndicator() {
   const { activeConversationId, messages, isStreaming } = useChatStore()
@@ -82,9 +82,9 @@ export function ContextIndicator() {
         `}
         title={buttonTitle}
       >
-        {/* Spinner during compaction */}
+        {/* Compaction activity */}
         {isCompacting && (
-          <BrailleLoader className="text-accent text-sm" />
+          <ActivityOrb state="solving" />
         )}
         {/* Warning icon when approaching limit */}
         {!isCompacting && contextUsage.shouldWarn && (
