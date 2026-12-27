@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { X, Plus, Trash2, Check, AlertCircle, AlertTriangle, Settings as SettingsIcon, Archive, Database, Edit2, Loader2, Search, HardDrive, Eye, EyeOff, Shield, User, Palette, GripVertical } from 'lucide-react'
+import { X, Plus, Trash2, Check, AlertCircle, AlertTriangle, Settings as SettingsIcon, Archive, Database, Edit2, Loader2, Search, HardDrive, Eye, EyeOff, Shield, User, Palette, GripVertical, Bot } from 'lucide-react'
 import { useProviderStore } from '../../stores/providers'
 import { useUIStore } from '../../stores/ui'
 import { useChatStore } from '../../stores/chat'
@@ -13,11 +13,13 @@ import { PermissionsSettings } from './PermissionsSettings'
 import { ProfileSettings } from './ProfileSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { ArchiveSettings } from './ArchiveSettings'
+import { AgentsSettings } from './AgentsSettings'
 import { getSupportedReasoningEfforts, REASONING_EFFORT_LABELS, type ReasoningEffort } from '../../lib/reasoning'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 // MicrophoneSettings disabled - WASM crashes on Windows ARM64, will revisit later
 // import { MicrophoneSettings } from './MicrophoneSettings'
 
-type SettingsTab = 'profile' | 'appearance' | 'general' | 'archive' | 'providers' | 'permissions' | 'skills' | 'backup'
+type SettingsTab = 'profile' | 'appearance' | 'general' | 'archive' | 'providers' | 'agents' | 'permissions' | 'skills' | 'backup'
 
 interface SettingsProps {
   onClose: () => void
@@ -89,6 +91,9 @@ export function Settings({ onClose }: SettingsProps) {
   }))
   const switchConversationModel = useContextStore((state) => state.switchConversationModel)
   const { loadSkills } = useSkillStore()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  useDialogFocus(true, dialogRef, onClose, closeButtonRef)
   const [activeTab, setActiveTab] = useState<SettingsTab>(settingsTab || 'profile')
   const [testingId, setTestingId] = useState<string | null>(null)
   const [testResults, setTestResults] = useState<
@@ -629,11 +634,13 @@ export function Settings({ onClose }: SettingsProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-bg-surface rounded-lg shadow-xl w-full max-w-4xl mx-4 h-[82vh] max-h-[90vh] overflow-hidden flex flex-col">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="settings-title" tabIndex={-1} className="bg-bg-surface rounded-lg shadow-xl w-full max-w-4xl mx-4 h-[82vh] max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-lg font-semibold text-text-primary">Settings</h2>
+          <h2 id="settings-title" className="text-lg font-semibold text-text-primary">Settings</h2>
           <button
+            ref={closeButtonRef}
+            aria-label="Close settings"
             onClick={onClose}
             className="p-2 text-text-muted hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
           >
@@ -642,7 +649,7 @@ export function Settings({ onClose }: SettingsProps) {
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-border px-6">
+        <div className="flex flex-wrap border-b border-border px-6">
           <button
             onClick={() => setActiveTab('profile')}
             className={`px-4 py-3 text-sm flex items-center gap-2 border-b-2 -mb-px transition-colors ${
@@ -686,6 +693,17 @@ export function Settings({ onClose }: SettingsProps) {
           >
             <Database className="w-4 h-4" />
             Providers
+          </button>
+          <button
+            onClick={() => setActiveTab('agents')}
+            className={`px-4 py-3 text-sm flex items-center gap-2 border-b-2 -mb-px transition-colors ${
+              activeTab === 'agents'
+                ? 'border-accent text-accent'
+                : 'border-transparent text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Bot className="w-4 h-4" />
+            Agents
           </button>
           <button
             onClick={() => setActiveTab('permissions')}
@@ -1126,6 +1144,8 @@ export function Settings({ onClose }: SettingsProps) {
               )}
             </div>
           )}
+
+          {activeTab === 'agents' && <AgentsSettings />}
 
           {activeTab === 'skills' && <SkillManager />}
 

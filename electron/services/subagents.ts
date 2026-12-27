@@ -33,9 +33,11 @@ import {
 } from './webAdapter'
 import { lookupModelsDevOutputLimit, refreshModelCatalog } from './modelCatalog'
 import { getConversationSandboxPath } from './sandbox'
+import { checkPermission, requestPermission, getPermissionAction, cancelPendingPermissionsForAgent } from './permissionChecker'
 import { normalizeToolSchemas, createToolCallRepair } from '../lib/tooling'
 import { getModeCapabilities, assertCapabilityMatrix } from '../lib/modeCapabilities'
 import { searchFileContents } from '../lib/contentSearch'
+import { resolveContainedPath, resolveContainedWorkingDirectory, assertContainedGlobPattern, filterContainedPaths, isOutsidePath, NO_FOLLOW_WRITE_FLAG } from '../lib/toolPaths'
 import type { AgentMode } from '../lib/modes'
 import { getZaiProviderBaseUrl } from '../../src/lib/compatibleProviderModels'
 import { validateDashScopeProviderConfig } from '../../src/lib/dashscopeProvider'
@@ -365,6 +367,7 @@ export interface SubAgentRecord {
   id: string
   parentStreamId: string // The stream that spawned this agent
   conversationId?: string // Parent conversation ID for cleanup tracking
+  profileId?: string // Stable role/profile identity for UI presentation
   name: string // Internal task-based name (e.g., "WordleCreator")
   displayName: string // UI display name (e.g., "Maya: Creating Wordle")
   task: string
@@ -417,6 +420,8 @@ export interface SubAgentRecord {
   model: string
   workspacePath?: string
   siblingContext?: string // Info about other agents working in parallel
+  rolePrompt?: string // Custom role instructions from an agent profile
+  permissionBypass?: () => boolean
 }
 
 // In-memory storage for active sub-agents
@@ -583,11 +588,14 @@ export async function spawnSubAgent(params: {
   conversationId?: string
   name: string
   task: string
+  profileId?: string
   mode?: 'auto' | 'explore' | 'execute' | 'plan' | 'review' | 'security-review' | 'pr-review'
   providerId: string
   model: string
   workspacePath?: string
   siblingContext?: string // Info about other agents working in parallel
+  rolePrompt?: string // Custom role instructions from an agent profile
+  permissionBypass?: () => boolean
 }): Promise<string> {
   // Check agent limit for this conversation
   if (params.conversationId) {
@@ -637,6 +645,7 @@ export async function spawnSubAgent(params: {
     id: agentId,
     parentStreamId: params.parentStreamId,
     conversationId: params.conversationId,
+    profileId: params.profileId,
     name: params.name,
     displayName,
     task: params.task,
@@ -662,6 +671,8 @@ export async function spawnSubAgent(params: {
     model: params.model,
     workspacePath: params.workspacePath,
     siblingContext: effectiveSiblingContext,
+    rolePrompt: params.rolePrompt,
+    permissionBypass: params.permissionBypass,
   }
 
   activeAgents.set(agentId, agent)
@@ -997,15 +1008,27 @@ function getSubAgentTools(
   agentContext?: {
     agentId: string
     agentName: string
+    channelId?: string
     sendArtifact?: SendArtifactCallback
   },
-  webRuntime?: WebProviderRuntime
+  webRuntime?: WebProviderRuntime,
+  permissionBypass?: () => boolean
 ) {
   assertCapabilityMatrix()
   const normalizedMode: AgentMode = (mode as AgentMode) || 'auto'
   const modeCapabilities = getModeCapabilities(normalizedMode)
   const canWrite = modeCapabilities.subAgent.canWriteFiles
   const canExecute = modeCapabilities.subAgent.canExecuteCommands
+  const assertMutationActive = (kind: 'write' | 'execute') => {
+    const allowed = kind === 'write' ? canWrite : canExecute
+    if (!allowed) throw new Error('This mutation is disabled in the current agent mode')
+    if (agentContext) {
+      const agent = activeAgents.get(agentContext.agentId)
+      if (!agent || agent.status !== 'running') {
+        throw new Error('Agent was cancelled before the mutation could run')
+      }
+    }
+  }
 
   const tools: Record<string, any> = {}
 
@@ -1014,10 +1037,7 @@ function getSubAgentTools(
     const trimmedInput = (inputPath || '.').trim() || '.'
 
     if (workspacePath) {
-      if (!pathModule.isAbsolute(trimmedInput)) {
-        return pathModule.resolve(workspacePath, trimmedInput)
-      }
-      return pathModule.resolve(trimmedInput)
+      return await resolveContainedPath(workspacePath, trimmedInput)
     }
 
     if (!conversationId) {
@@ -1033,11 +1053,11 @@ function getSubAgentTools(
     const resolvedPath = pathModule.resolve(sandboxDir, normalizedInput)
     const relativePath = pathModule.relative(sandboxDir, resolvedPath)
 
-    if (relativePath.startsWith('..') || pathModule.isAbsolute(relativePath)) {
+    if (isOutsidePath(sandboxDir, resolvedPath)) {
       throw new Error('Path must stay within sandbox when no workspace is selected.')
     }
 
-    return resolvedPath
+    return await resolveContainedPath(sandboxDir, resolvedPath)
   }
 
   // Read file tool - always available
@@ -1090,8 +1110,10 @@ function getSubAgentTools(
     execute: async ({ directory, pattern }) => {
       try {
         const { glob } = await import('glob')
+        assertContainedGlobPattern(pattern)
         const resolvedDir = await resolveScopedPath(directory)
-        const files = await glob(pattern, { cwd: resolvedDir })
+        const globFiles = await glob(pattern, { cwd: resolvedDir, follow: false })
+        const files = await filterContainedPaths(resolvedDir, globFiles)
         return { success: true, files }
       } catch (error: any) {
         return { success: false, error: error.message }
@@ -1122,6 +1144,9 @@ function getSubAgentTools(
       contextLines,
     }) => {
       try {
+        for (const globPattern of [...(includeGlobs ?? []), ...(excludeGlobs ?? [])]) {
+          assertContainedGlobPattern(globPattern)
+        }
         const resolvedDir = await resolveScopedPath(directory || '.')
         const results = await searchFileContents({
           rootDir: resolvedDir,
@@ -1296,13 +1321,42 @@ function getSubAgentTools(
         path: z.string().describe('The file path to write to'),
         content: z.string().describe('The content to write'),
       }),
-      execute: async ({ path, content }) => {
+      execute: async ({ path, content }, options) => {
         try {
-          const fs = await import('fs/promises')
+          assertMutationActive('write')
+          const actualPath = await resolveScopedPath(path)
           const pathModule = await import('path')
-          await fs.mkdir(pathModule.dirname(path), { recursive: true })
-          await fs.writeFile(path, content, 'utf-8')
-          return { success: true, message: `File written to ${path}` }
+          const fs = await import('fs/promises')
+          const realBase = await fs.realpath(workspacePath ?? getConversationSandboxPath(conversationId!))
+          const relativePath = pathModule.relative(realBase, actualPath).replace(/\\/g, '/')
+          const permissionPath = workspacePath ? relativePath || pathModule.basename(actualPath) : `[Sandbox] ${relativePath}`
+          const permissionArgs = { path: permissionPath, content }
+          const permCheck = await checkPermission('write_file', permissionArgs, workspacePath, conversationId)
+          if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !permissionBypass?.()) {
+            assertMutationActive('write')
+            const result = await requestPermission({
+              toolName: 'write_file',
+              channelId: agentContext?.channelId,
+              ownerAgentId: agentContext?.agentId,
+              toolCallId: options.toolCallId,
+              action: getPermissionAction('write_file', permissionArgs),
+              description: 'A sub-agent wants to write this file. Its capabilities are limited to the parent conversation.',
+              preview: content,
+              workspaceId: workspacePath,
+              conversationId,
+            })
+            if (result.permission !== 'allow_once' && result.permission !== 'allow_always') {
+              return { success: false, error: 'Permission denied by user' }
+            }
+          } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+            return { success: false, error: `Permission denied: ${permCheck.reason}` }
+          }
+
+          assertMutationActive('write')
+          const mutationPath = await resolveContainedPath(realBase, actualPath)
+          await fs.mkdir(pathModule.dirname(mutationPath), { recursive: true })
+          await fs.writeFile(mutationPath, content, { encoding: 'utf-8', flag: NO_FOLLOW_WRITE_FLAG })
+          return { success: true, message: `File written to ${mutationPath}` }
         } catch (error: any) {
           return { success: false, error: error.message }
         }
@@ -1318,16 +1372,44 @@ function getSubAgentTools(
         command: z.string().describe('The command to execute'),
         cwd: z.string().optional().describe('Working directory for the command'),
       }),
-      execute: async ({ command, cwd }) => {
+      execute: async ({ command, cwd }, options) => {
         try {
+          assertMutationActive('execute')
+          const baseDirectory = workspacePath
+            || (conversationId ? getConversationSandboxPath(conversationId) : undefined)
+            || process.env.HOME
+            || process.cwd()
+          const workingDir = await resolveContainedWorkingDirectory(cwd, baseDirectory)
+          const permissionArgs = { command, cwd: workingDir }
+          const permCheck = await checkPermission('execute_command', permissionArgs, workspacePath, conversationId)
+          if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !permissionBypass?.()) {
+            assertMutationActive('execute')
+            const result = await requestPermission({
+              toolName: 'execute_command',
+              channelId: agentContext?.channelId,
+              ownerAgentId: agentContext?.agentId,
+              toolCallId: options.toolCallId,
+              action: getPermissionAction('execute_command', permissionArgs),
+              description: `A sub-agent wants to run this complete command in ${workingDir}. Its capabilities are limited to the parent conversation.`,
+              preview: `${command}\n\nWorking directory: ${workingDir}`,
+              workspaceId: workspacePath,
+              conversationId,
+            })
+            if (result.permission !== 'allow_once' && result.permission !== 'allow_always') {
+              return { success: false, error: 'Permission denied by user' }
+            }
+          } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+            return { success: false, error: `Permission denied: ${permCheck.reason}` }
+          }
+
+          assertMutationActive('execute')
+          const executionWorkingDir = await resolveContainedWorkingDirectory(workingDir, baseDirectory)
           const { exec } = await import('child_process')
           const { promisify } = await import('util')
           const execAsync = promisify(exec)
 
-          const workingDir = cwd || workspacePath || process.env.HOME || process.cwd()
-
           const result = await execAsync(command, {
-            cwd: workingDir,
+            cwd: executionWorkingDir,
             timeout: 60000,
             maxBuffer: 10 * 1024 * 1024,
             shell: process.platform === 'win32' ? 'cmd.exe' : '/bin/bash',
@@ -1428,7 +1510,7 @@ async function runSubAgent(agentId: string): Promise<void> {
     console.error(`[SubAgents] Agent not found: ${agentId}`)
     return
   }
-  if (agent.status === 'dismissed') {
+  if (agent.status === 'dismissed' || agent.status === 'cancelled') {
     return
   }
 
@@ -1477,7 +1559,8 @@ async function runSubAgent(agentId: string): Promise<void> {
       agent.task,
       agent.mode,
       agent.workspacePath,
-      agent.siblingContext
+      agent.siblingContext,
+      agent.rolePrompt
     )
     agent.messages = [
       { role: 'system', content: systemPrompt },
@@ -1510,8 +1593,9 @@ async function runSubAgent(agentId: string): Promise<void> {
       : getSubAgentTools(agent.mode, agent.workspacePath, agent.conversationId, {
           agentId,
           agentName: agent.name,
+          channelId: agent.parentStreamId,
           sendArtifact,
-        }, webRuntime)
+        }, webRuntime, agent.permissionBypass)
 
     if (agent.forceSummaryMode) {
       console.log(`[SubAgents] ${agent.name} in forceSummaryMode - tools disabled to force text output`)
@@ -1539,7 +1623,7 @@ async function runSubAgent(agentId: string): Promise<void> {
     let currentToolInput = '' // Accumulated tool input for artifact preview
 
     for await (const part of response.fullStream) {
-      if (agent.status === 'dismissed') break
+      if (agent.status === 'dismissed' || agent.status === 'cancelled') break
 
       switch (part.type) {
         case 'text-delta':
@@ -1710,7 +1794,7 @@ async function runSubAgent(agentId: string): Promise<void> {
       }
     }
 
-    if (agent.status === 'dismissed') return
+    if (agent.status === 'dismissed' || agent.status === 'cancelled') return
 
     // Check if agent is asking a question
     const parsed = parseAgentResponse(fullText)
@@ -2009,6 +2093,7 @@ This task requires you to create a file or artifact. Complete the work now.`
         // Recursively run the agent again (silent - user doesn't see retry)
         runSubAgent(agentId).catch((error) => {
           console.error(`[SubAgents] Error auto-continuing agent ${agentId}:`, error)
+          if (agent.status === 'cancelled' || agent.status === 'dismissed') return
           agent.status = 'failed'
           agent.error = `Agent encountered an unexpected error during retry`
           agent.completedAt = Date.now()
@@ -2035,7 +2120,7 @@ This task requires you to create a file or artifact. Complete the work now.`
     }
 
   } catch (error: any) {
-    if (agent.status === 'dismissed') return
+    if (agent.status === 'dismissed' || agent.status === 'cancelled') return
 
     if (error.name === 'AbortError') {
       agent.status = 'cancelled'
@@ -2110,6 +2195,8 @@ export function dismissSubAgent(agentId: string): { success: boolean; error?: st
     agentAbortControllers.delete(agentId)
   }
 
+  cancelPendingPermissionsForAgent(agentId)
+
   // Clear memory and mark as dismissed
   agent.status = 'dismissed'
   agent.messages = []
@@ -2150,7 +2237,8 @@ function buildSubAgentSystemPrompt(
   task: string,
   mode: string,
   workspacePath?: string,
-  siblingContext?: string
+  siblingContext?: string,
+  rolePrompt?: string
 ): string {
   const normalizedMode: AgentMode = (mode as AgentMode) || 'auto'
   const subAgentCaps = getModeCapabilities(normalizedMode).subAgent
@@ -2187,6 +2275,14 @@ After research, write:
 2. **Details** — Specifics the main AI needs
 3. **Recommendations** — What should be done next (if applicable)
 `
+
+  if (rolePrompt) {
+    prompt += `\n## YOUR ROLE
+You are filling a specific role in this team. Apply it alongside the rules above, but the rules always win on tool access and safety:
+
+${rolePrompt}
+`
+  }
 
   // Add sibling context if provided
   if (siblingContext) {
@@ -2513,17 +2609,23 @@ export function getSubAgentsForStream(parentStreamId: string): SubAgentRecord[] 
 /**
  * Cancel a sub-agent
  */
+function isCancellableStatus(status: SubAgentStatus): boolean {
+  return status === 'pending' || status === 'running' || status === 'waiting_for_input'
+}
+
 export function cancelSubAgent(agentId: string): boolean {
   const agent = activeAgents.get(agentId)
-  if (!agent || agent.status !== 'running') {
+  if (!agent || !isCancellableStatus(agent.status)) {
     return false
   }
 
   const controller = agentAbortControllers.get(agentId)
   if (controller) {
     controller.abort()
+    agentAbortControllers.delete(agentId)
   }
 
+  cancelPendingPermissionsForAgent(agentId)
   agent.status = 'cancelled'
   agent.completedAt = Date.now()
   notifyProgress(agentId, agent)
@@ -2539,7 +2641,10 @@ export function cancelAgentsForStream(parentStreamId: string): number {
   let cancelled = 0
 
   for (const [id, agent] of activeAgents.entries()) {
-    if (agent.parentStreamId === parentStreamId && agent.status === 'running') {
+    if (
+      agent.parentStreamId === parentStreamId &&
+      isCancellableStatus(agent.status)
+    ) {
       cancelSubAgent(id)
       cancelled++
     }

@@ -67,6 +67,38 @@ test('interrupted or failed conversations are classified as error', () => {
   assert.equal(getConversationSidebarStatusMeta(status).sectionLabel, 'Needs Attention')
 })
 
+test('approval requests take priority over streaming activity', () => {
+  const status = getConversationSidebarStatus({
+    isStreaming: true,
+    hasRunningAgent: true,
+    hasPendingAgent: false,
+    hasWaitingAgent: false,
+    hasClarificationRequest: false,
+    hasApprovalRequest: true,
+    hasInterruptedStream: false,
+    hasFailedAgent: false,
+    hasConversationError: false,
+  })
+
+  assert.equal(status, 'waiting')
+  assert.equal(getConversationSidebarStatusMeta(status).sectionLabel, 'Waiting for Input')
+})
+
+test('clarification takes priority over streaming activity', () => {
+  const status = getConversationSidebarStatus({
+    isStreaming: true,
+    hasRunningAgent: false,
+    hasPendingAgent: false,
+    hasWaitingAgent: false,
+    hasClarificationRequest: true,
+    hasInterruptedStream: false,
+    hasFailedAgent: false,
+    hasConversationError: false,
+  })
+
+  assert.equal(status, 'waiting')
+})
+
 test('idle conversations default to done', () => {
   const status = getConversationSidebarStatus({
     isStreaming: false,

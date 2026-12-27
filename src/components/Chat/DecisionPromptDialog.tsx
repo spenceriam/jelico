@@ -1,19 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { AlertCircle, X } from 'lucide-react'
 import { useDecisionPromptStore, type DecisionPromptOption } from '../../stores/decisionPrompt'
-
-function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
-  if (!container) return []
-
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  ).filter((element) => {
-    const style = window.getComputedStyle(element)
-    return style.display !== 'none' && style.visibility !== 'hidden'
-  })
-}
+import { useDialogFocus } from '../../lib/useDialogFocus'
 
 function getButtonClasses(option: DecisionPromptOption, isDefault: boolean): string {
   if (option.variant === 'danger') {
@@ -28,97 +16,10 @@ function getButtonClasses(option: DecisionPromptOption, isDefault: boolean): str
 }
 
 export function DecisionPromptDialog() {
-  const { activeRequest, choose, cancel } = useDecisionPromptStore()
+  const { activeRequest, activeEntry, choose, cancel } = useDecisionPromptStore()
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const defaultActionRef = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    if (!activeRequest) return
-
-    const defaultValue = activeRequest.defaultValue || activeRequest.options[0]?.value
-
-    const focusDefaultAction = () => {
-      const dialog = dialogRef.current
-      const fallbackFocusTarget = defaultActionRef.current || getFocusableElements(dialog)[0] || dialog
-      fallbackFocusTarget?.focus()
-    }
-
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-
-    const rafId = window.requestAnimationFrame(() => {
-      focusDefaultAction()
-    })
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const dialog = dialogRef.current
-      if (!dialog) return
-
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        event.stopImmediatePropagation()
-        cancel()
-        return
-      }
-
-      const focusable = getFocusableElements(dialog)
-      const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      const focusInsideDialog = Boolean(activeElement && dialog.contains(activeElement))
-
-      if (event.key === 'Tab') {
-        event.preventDefault()
-        event.stopPropagation()
-        event.stopImmediatePropagation()
-
-        if (focusable.length === 0) {
-          dialog.focus()
-          return
-        }
-
-        const currentIndex = activeElement ? focusable.indexOf(activeElement) : -1
-        const direction = event.shiftKey ? -1 : 1
-        const nextIndex = currentIndex < 0
-          ? 0
-          : (currentIndex + direction + focusable.length) % focusable.length
-
-        focusable[nextIndex]?.focus()
-        return
-      }
-
-      if (!focusInsideDialog && (event.key === 'Enter' || event.key === ' ')) {
-        event.preventDefault()
-        event.stopPropagation()
-        event.stopImmediatePropagation()
-
-        if (event.key === 'Enter' && defaultValue) {
-          choose(defaultValue)
-          return
-        }
-
-        focusDefaultAction()
-      }
-    }
-
-    const handleFocusIn = (event: FocusEvent) => {
-      const dialog = dialogRef.current
-      const target = event.target
-      if (!dialog || !(target instanceof Node)) return
-      if (!dialog.contains(target)) {
-        focusDefaultAction()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown, true)
-    document.addEventListener('focusin', handleFocusIn, true)
-
-    return () => {
-      window.cancelAnimationFrame(rafId)
-      window.removeEventListener('keydown', handleKeyDown, true)
-      document.removeEventListener('focusin', handleFocusIn, true)
-      previouslyFocused?.focus()
-    }
-  }, [activeRequest, cancel, choose])
+  useDialogFocus(Boolean(activeRequest), dialogRef, cancel, defaultActionRef, activeEntry?.id)
 
   if (!activeRequest) return null
 

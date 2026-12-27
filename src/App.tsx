@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState, useRef } from 'react'
-import { ArrowUpRight, Download, PanelLeftClose, PanelLeftOpen, RefreshCw, X } from 'lucide-react'
+import { ArrowUpRight, Download, PanelLeftOpen, RefreshCw, X } from 'lucide-react'
 import { useProviderStore } from './stores/providers'
 import { useChatStore } from './stores/chat'
 import { useUIStore } from './stores/ui'
@@ -15,6 +15,7 @@ import {
   runApplyDownloadedUpdateFlow,
   runDownloadAndApplyFlow,
 } from './lib/updateFlow'
+import { useDialogFocus } from './lib/useDialogFocus'
 import { Sidebar } from './components/Layout/Sidebar'
 import { Header } from './components/Layout/Header'
 import { ChatArea } from './components/Chat/ChatArea'
@@ -31,7 +32,7 @@ import { ToastViewport } from './components/Feedback/ToastViewport'
 import { ContextMenu, type ContextMenuItem } from './components/Common/ContextMenu'
 
 // Default and constraints for canvas panel width
-const DEFAULT_CANVAS_WIDTH = 500
+const DEFAULT_CANVAS_WIDTH = 400
 const MIN_CANVAS_WIDTH = 300
 const MIN_CHAT_WIDTH = 400
 const WINDOW_DRAG_START_THRESHOLD = 2
@@ -115,12 +116,20 @@ export default function App() {
     // Account for sidebar width (w-64 = 256px) when calculating available space
     const sidebarWidth = sidebarCollapsed ? 0 : 256
     const availableWidth = Math.max(0, window.innerWidth - sidebarWidth)
-    return Math.max(MIN_CANVAS_WIDTH, availableWidth - MIN_CHAT_WIDTH)
+    return Math.max(0, availableWidth - MIN_CHAT_WIDTH)
   }, [sidebarCollapsed])
 
   // Resizable canvas panel state
   const [canvasWidth, setCanvasWidth] = useState(DEFAULT_CANVAS_WIDTH)
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+  const canvasOverlayRef = useRef<HTMLDivElement>(null)
+  const isCanvasOverlay = canvasOpen && viewportWidth - (sidebarCollapsed ? 0 : 256) < MIN_CANVAS_WIDTH + MIN_CHAT_WIDTH
+  useDialogFocus(isCanvasOverlay, canvasOverlayRef, toggleCanvas, undefined, undefined, { background: true })
+  const providerSetupDialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(providerSetupOpen, providerSetupDialogRef, closeProviderSetup)
   const [isResizing, setIsResizing] = useState(false)
+  const expandSidebarButtonRef = useRef<HTMLButtonElement>(null)
+  const previousSidebarCollapsed = useRef(sidebarCollapsed)
   const resizeRef = useRef<{ startX: number; startWidth: number; currentWidth: number } | null>(null)
   const windowDragRef = useRef<WindowDragSession | null>(null)
   const fontShortcutRef = useRef<FontShortcutState>({
@@ -154,22 +163,30 @@ export default function App() {
     const savedWidth = localStorage.getItem('jelico-canvas-width')
     if (savedWidth) {
       const width = parseInt(savedWidth, 10)
-      const maxCanvasWidth = getMaxCanvasWidth()
       if (!Number.isNaN(width)) {
-        setCanvasWidth(Math.min(maxCanvasWidth, Math.max(MIN_CANVAS_WIDTH, width)))
+        setCanvasWidth(Math.max(MIN_CANVAS_WIDTH, width))
       }
     }
-  }, [getMaxCanvasWidth, loadSkills])
+  }, [loadSkills])
 
   useEffect(() => {
     const updateCanvasBounds = () => {
+      setViewportWidth(window.innerWidth)
       const maxCanvasWidth = getMaxCanvasWidth()
-      setCanvasWidth((currentWidth) => Math.min(maxCanvasWidth, Math.max(MIN_CANVAS_WIDTH, currentWidth)))
+      setCanvasWidth((currentWidth) => maxCanvasWidth < MIN_CANVAS_WIDTH ? currentWidth : Math.min(maxCanvasWidth, Math.max(MIN_CANVAS_WIDTH, currentWidth)))
     }
 
+    updateCanvasBounds()
     window.addEventListener('resize', updateCanvasBounds)
     return () => window.removeEventListener('resize', updateCanvasBounds)
   }, [getMaxCanvasWidth])
+
+  useEffect(() => {
+    if (!previousSidebarCollapsed.current && sidebarCollapsed) {
+      requestAnimationFrame(() => expandSidebarButtonRef.current?.focus())
+    }
+    previousSidebarCollapsed.current = sidebarCollapsed
+  }, [sidebarCollapsed])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--app-font-scale', appFontScale.toString())
@@ -526,24 +543,18 @@ export default function App() {
         })
       }}
     >
-      {/* Floating sidebar toggle button at left edge */}
-      <button
-        onClick={toggleSidebar}
-        className={`
-          fixed left-0 top-1/2 -translate-y-1/2 z-40
-          p-1.5 bg-bg-elevated border border-border rounded-r-lg
-          text-text-muted hover:text-text-primary hover:bg-bg-hover
-          transition-all duration-200
-          ${sidebarCollapsed ? 'translate-x-0' : 'translate-x-[256px]'}
-        `}
-        title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      >
-        {sidebarCollapsed ? (
+      {/* Expansion stays visible when the sidebar is collapsed; collapse lives in its header. */}
+      {sidebarCollapsed && (
+        <button
+          ref={expandSidebarButtonRef}
+          onClick={toggleSidebar}
+          aria-label="Expand sidebar"
+          className="fixed left-0 top-1/2 -translate-y-1/2 z-40 p-1.5 bg-bg-elevated border border-border rounded-r-lg text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
+          title="Expand sidebar"
+        >
           <PanelLeftOpen className="w-4 h-4" />
-        ) : (
-          <PanelLeftClose className="w-4 h-4" />
-        )}
-      </button>
+        </button>
+      )}
 
       <Sidebar />
 
@@ -553,7 +564,7 @@ export default function App() {
           <div className="flex-1 flex flex-col min-w-0">
             <ChatArea />
           </div>
-          {canvasOpen && (
+          {canvasOpen && !isCanvasOverlay && (
             <>
               {/* Resize handle */}
               <div
@@ -570,6 +581,14 @@ export default function App() {
                 className="flex-shrink-0"
                 data-window-toggle="ignore"
               >
+                <CanvasPanel />
+              </div>
+            </>
+          )}
+          {isCanvasOverlay && (
+            <>
+              <div className="fixed inset-0 z-40 bg-black/40" onClick={toggleCanvas} aria-hidden="true" data-window-toggle="ignore" />
+              <div ref={canvasOverlayRef} role="dialog" aria-modal="true" aria-label="Canvas" tabIndex={-1} className="fixed bottom-0 right-0 top-0 z-50 border-l border-border bg-bg-surface shadow-xl" style={{ width: `min(90vw, ${canvasWidth}px)` }} data-window-toggle="ignore">
                 <CanvasPanel />
               </div>
             </>
@@ -595,7 +614,7 @@ export default function App() {
       {/* Provider setup modal (for adding additional providers) */}
       {providerSetupOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
-          <div className="bg-bg-surface rounded-lg shadow-xl w-[min(94vw,1120px)] max-h-[90vh] overflow-auto">
+          <div ref={providerSetupDialogRef} role="dialog" aria-modal="true" aria-label="Provider setup" tabIndex={-1} className="bg-bg-surface rounded-lg shadow-xl w-[min(94vw,1120px)] max-h-[90vh] overflow-auto">
             <ProviderSetup
               isModal
               onComplete={() => {

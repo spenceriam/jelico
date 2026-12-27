@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useDialogFocus, isTopDialog } from '../../lib/useDialogFocus'
 import {
   Search,
   MessageSquare,
@@ -39,7 +40,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
 
   // Stores
-  const { setActiveConversation, conversations, setMode } = useChatStore()
+  const { setActiveConversation, conversations, setMode, setFullExecuteEnabled } = useChatStore()
   const { workspaces, selectFolder, setActiveWorkspace } = useWorkspaceStore()
   const { toggleCanvas, canvasOpen } = useArtifactStore()
   const { openSettings, openProviderSetup } = useUIStore()
@@ -102,7 +103,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         icon: Bot,
         category: 'mode',
         keywords: [mode.shortcut],
-        action: () => setMode(mode.id),
+        action: () => mode.id === 'execute' ? setFullExecuteEnabled(true) : setMode(mode.id),
       })
     })
 
@@ -194,6 +195,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     canvasOpen,
     setActiveConversation,
     setMode,
+    setFullExecuteEnabled,
     selectFolder,
     setActiveWorkspace,
     openSettings,
@@ -241,10 +243,13 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     setSelectedIndex(0)
   }, [query])
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const dialogId = useDialogFocus(isOpen, dialogRef, onClose)
+
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (!isOpen) return
+      if (!isOpen || (dialogId && !isTopDialog(dialogId))) return
 
       switch (e.key) {
         case 'ArrowDown':
@@ -262,13 +267,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             onClose()
           }
           break
-        case 'Escape':
-          e.preventDefault()
-          onClose()
-          break
+        // Escape is handled by the shared modal stack.
       }
     },
-    [isOpen, filteredCommands, selectedIndex, onClose]
+    [isOpen, filteredCommands, selectedIndex, onClose, dialogId]
   )
 
   useEffect(() => {
@@ -290,7 +292,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/50">
-      <div className="w-full max-w-lg bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Command palette" tabIndex={-1} className="w-full max-w-lg bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
         {/* Search input */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
           <Search className="w-5 h-5 text-text-muted flex-shrink-0" />
@@ -390,6 +392,7 @@ export function useCommandPalette() {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Cmd/Ctrl + K to open
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        if (document.querySelector('[aria-modal="true"]')) return
         e.preventDefault()
         setIsOpen(true)
       }

@@ -19,11 +19,13 @@ import {
   FolderUp,
   GitFork,
   Box,
+  PanelLeftClose,
 } from 'lucide-react'
 import { useChatStore } from '../../stores/chat'
 import { useAgentStore } from '../../stores/agents'
 import { useClarificationStore } from '../../stores/clarification'
 import { useUIStore } from '../../stores/ui'
+import { usePermissionStore } from '../../stores/permissions'
 import { useWorkspaceStore, type Workspace } from '../../stores/workspaces'
 import { useArtifactStore, type ArtifactType } from '../../stores/artifacts'
 import { useToastStore } from '../../stores/toasts'
@@ -207,7 +209,17 @@ export function Sidebar() {
   } = useChatStore()
   const agents = useAgentStore((state) => state.agents)
   const clarificationRequestsByConversation = useClarificationStore((state) => state.requestsByConversation)
-  const { sidebarCollapsed, openSettings } = useUIStore()
+  const { sidebarCollapsed, toggleSidebar, openSettings } = useUIStore()
+  const mainProcessRequests = usePermissionStore((state) => state.mainProcessRequests)
+  const collapseButtonRef = useRef<HTMLButtonElement>(null)
+  const wasCollapsed = useRef(sidebarCollapsed)
+
+  useEffect(() => {
+    if (wasCollapsed.current && !sidebarCollapsed) {
+      requestAnimationFrame(() => collapseButtonRef.current?.focus())
+    }
+    wasCollapsed.current = sidebarCollapsed
+  }, [sidebarCollapsed])
   const { workspaces, activeWorkspaceId, setActiveWorkspace } = useWorkspaceStore()
   const { artifacts, selectArtifact, openCanvas } = useArtifactStore()
   const addToast = useToastStore((state) => state.addToast)
@@ -290,6 +302,7 @@ export function Sidebar() {
           hasPendingAgent: agentState?.hasPending === true,
           hasWaitingAgent: agentState?.hasWaiting === true,
           hasClarificationRequest: Boolean(clarificationRequestsByConversation[conversation.id]),
+          hasApprovalRequest: mainProcessRequests.some((request) => request.conversationId === conversation.id),
           hasInterruptedStream: Boolean(interruptedConversations[conversation.id]),
           hasFailedAgent: agentState?.hasFailed === true,
           hasConversationError: Boolean(conversationErrors[conversation.id]),
@@ -305,6 +318,7 @@ export function Sidebar() {
     conversationStreams,
     conversations,
     interruptedConversations,
+    mainProcessRequests,
   ])
 
   // Auto-expand project groups the first time they appear, respecting persisted collapsed state
@@ -576,20 +590,30 @@ export function Sidebar() {
     <div className="pane-surface relative w-64 border-r border-border flex flex-col">
 
       {/* Header */}
-      <div className="p-4">
+      <div className="flex items-start justify-between px-3 pb-1 pt-3">
         <img
           src={sidebarBrandUrl}
           alt="Jelico"
           draggable={false}
-          className="h-[3.9rem] w-auto max-w-[332px] object-contain"
+          className="h-8 w-auto max-w-[332px] object-contain"
         />
+        <button
+          ref={collapseButtonRef}
+          type="button"
+          onClick={toggleSidebar}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+          className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
       </div>
 
       {/* New chat button */}
-      <div className="p-3">
+      <div className="px-2 pb-2">
         <button
           onClick={handleNewChat}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
+          className="w-full flex h-8 items-center gap-2 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
         >
           <Plus className="w-4 h-4" />
           New chat
@@ -876,10 +900,10 @@ export function Sidebar() {
       </div>
 
       {/* Settings */}
-      <div className="p-3">
+      <div className="p-2">
         <button
           onClick={() => openSettings()}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
+          className="w-full flex h-8 items-center gap-2 px-3 py-1.5 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"
         >
           <Settings className="w-4 h-4" />
           Settings

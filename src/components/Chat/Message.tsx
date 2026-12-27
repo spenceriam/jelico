@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Copy, Check, FileText, Image, File, RotateCcw, Loader2, Edit3, X } from 'lucide-react'
+import { Copy, Check, FileText, Image, File, RotateCcw, Loader2, Edit3, X, ExternalLink } from 'lucide-react'
 import {
   ToolCallDisplay,
   SingleToolCallDisplay,
@@ -13,6 +13,8 @@ import {
 import { MessageActions } from './MessageActions'
 import { MermaidInline } from '../Canvas/MermaidViewer'
 import { useAgentStore } from '../../stores/agents'
+import { useViewerStore } from '../../stores/viewer'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useChatStore, type ToolCall, type ToolResult, type MessageUsage, type MessageAttachment, type StreamingSegment } from '../../stores/chat'
 
 interface MessageProps {
@@ -20,6 +22,7 @@ interface MessageProps {
     id: string
     role: 'user' | 'assistant' | 'system' | 'tool'
     content: string
+    conversationId?: string
     createdAt: number
     segments?: StreamingSegment[]
     toolCalls?: ToolCall[]
@@ -124,11 +127,11 @@ function UserAvatar({ name }: { name?: string }) {
   const initial = name?.trim().charAt(0).toUpperCase()
 
   return (
-    <div className="w-8 h-8 rounded-full bg-bg-elevated flex items-center justify-center flex-shrink-0">
+    <div className="w-6 h-6 rounded-full bg-bg-elevated flex items-center justify-center flex-shrink-0">
       {initial ? (
-        <span className="text-sm font-medium text-text-secondary">{initial}</span>
+        <span className="text-xs font-medium text-text-secondary">{initial}</span>
       ) : (
-        <span className="text-sm font-medium text-text-muted">U</span>
+        <span className="text-xs font-medium text-text-muted">U</span>
       )}
     </div>
   )
@@ -137,8 +140,8 @@ function UserAvatar({ name }: { name?: string }) {
 // AI avatar - "J" with accent outline
 function AIAvatar() {
   return (
-    <div className="w-8 h-8 rounded-full border-2 border-accent bg-transparent flex items-center justify-center flex-shrink-0">
-      <span className="text-sm font-semibold text-accent">J</span>
+    <div className="w-6 h-6 rounded-full border border-accent bg-transparent flex items-center justify-center flex-shrink-0">
+      <span className="text-xs font-semibold text-accent">J</span>
     </div>
   )
 }
@@ -226,6 +229,7 @@ export function Message({
   userName,
 }: MessageProps) {
   const updateExistingMessage = useChatStore((state) => state.updateExistingMessage)
+  const openFile = useViewerStore((state) => state.openFile)
   const [copied, setCopied] = useState(false)
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null)
   const [failedImagePreviews, setFailedImagePreviews] = useState<Record<string, boolean>>({})
@@ -277,6 +281,8 @@ export function Message({
   const closeLightbox = () => {
     setLightboxImageUrl(null)
   }
+  const lightboxRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(Boolean(lightboxImageUrl), lightboxRef, closeLightbox)
 
   const markImagePreviewFailed = (key: string) => {
     setFailedImagePreviews((prev) => (
@@ -336,6 +342,30 @@ export function Message({
     }
   }
 
+  // Send a text/document attachment to the right panel viewer
+  const openAttachmentInViewer = (att: MessageAttachment) => {
+    if (!att.data) return
+    const base64Payload = att.type === 'document' || isDataUrl(att.data)
+    openFile({
+      id: `attachment:${att.id}`,
+      path: att.name,
+      title: att.name,
+      ...(base64Payload
+        ? {
+            url: isDataUrl(att.data)
+              ? att.data
+              : `data:${att.mimeType || 'application/octet-stream'};base64,${att.data}`,
+            mime: att.mimeType,
+          }
+        : {
+            content: att.data,
+            mime: att.mimeType,
+          }),
+      source: 'attachment',
+      conversationId: message.conversationId,
+    })
+  }
+
   // User messages - actions OUTSIDE the bubble
   if (isUser) {
     const hasContent = message.content && message.content.trim().length > 0
@@ -389,7 +419,7 @@ export function Message({
     }
 
     return (
-      <div className="flex gap-4 justify-end group relative">
+      <div className="flex items-center gap-2.5 justify-end group relative">
         {/* Timestamp - shows on hover */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
           <span className="text-xs text-text-muted">{timestamp}</span>
@@ -398,7 +428,7 @@ export function Message({
           {/* Message bubble */}
           <div
             ref={bubbleRef}
-            className="rounded-2xl px-4 py-3 bg-bg-hover text-text-primary"
+            className="rounded-xl px-3 py-2.5 bg-bg-hover text-text-primary"
             style={isEditing && editBubbleWidth ? { width: `${editBubbleWidth}px`, maxWidth: '100%' } : undefined}
           >
             {/* Show attachments first */}
@@ -407,6 +437,7 @@ export function Message({
                 {message.attachments!.map((att) => {
                   const IconComponent = getAttachmentIcon(att.type)
                   const isTextAttachment = att.type === 'text' && att.data
+                  const canOpenAttachment = Boolean(att.data) && (att.type === 'text' || att.type === 'document')
                   const imagePreviewKey = `att:${att.id}`
                   const imageSrc = att.type === 'image'
                     ? resolveAttachmentImageSource(att)
@@ -418,6 +449,17 @@ export function Message({
                       <div className="flex items-center gap-2 text-text-muted mb-1">
                         <IconComponent className="w-4 h-4" />
                         <span>{att.name}</span>
+                        {canOpenAttachment && (
+                          <button
+                            type="button"
+                            onClick={() => openAttachmentInViewer(att)}
+                            className="ml-auto flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright transition-colors"
+                            title="Open in right panel"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span className="underline">Open</span>
+                          </button>
+                        )}
                       </div>
                       {imageSrc && !imagePreviewFailed && (
                         <button
@@ -474,7 +516,7 @@ export function Message({
               <button
                 onClick={onRetry}
                 disabled={Boolean(isRetrying)}
-                className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
                 title="Retry this message"
               >
                 {isRetrying ? (
@@ -493,7 +535,7 @@ export function Message({
             {canEdit && !isEditing && (
               <button
                 onClick={handleStartEdit}
-                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
                 title="Edit message"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -504,7 +546,7 @@ export function Message({
               <button
                 onClick={() => { void handleSaveEdit() }}
                 disabled={!canSaveEdit}
-                className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
                 title="Save message"
               >
                 {isSavingEdit ? (
@@ -519,7 +561,7 @@ export function Message({
               <button
                 onClick={handleCancelEdit}
                 disabled={isSavingEdit}
-                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary disabled:text-text-muted/60 disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary disabled:text-text-muted/60 disabled:cursor-not-allowed transition-colors"
                 title="Cancel editing"
               >
                 <X className="w-3.5 h-3.5" />
@@ -528,7 +570,7 @@ export function Message({
             )}
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
+              className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
               title="Copy to clipboard"
             >
               {copied ? (
@@ -548,7 +590,7 @@ export function Message({
         <UserAvatar name={userName} />
         {lightboxImageUrl && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
+            ref={lightboxRef} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
             onClick={closeLightbox}
           >
             <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
@@ -736,7 +778,7 @@ export function Message({
 
   // Assistant messages
   return (
-    <div className="flex gap-4 group relative">
+    <div className="flex gap-2.5 group relative">
       {/* Timestamp - shows on hover */}
       <div className="absolute right-0 top-1 opacity-0 group-hover:opacity-100 transition-opacity">
         <span className="text-xs text-text-muted">{timestamp}</span>
@@ -823,7 +865,7 @@ export function Message({
       </div>
       {lightboxImageUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
+          ref={lightboxRef} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
           onClick={closeLightbox}
         >
           <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>

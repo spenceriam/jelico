@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findRelevantSkills, type SkillRecord } from './skills'
+import { findRelevantSkills, getBuiltInSkillRecords, type SkillRecord } from './skills'
 
 function createTestSkill(overrides: Partial<SkillRecord>): SkillRecord {
   return {
@@ -48,4 +48,41 @@ test('findRelevantSkills still matches tags on token boundaries', () => {
   const matches = findRelevantSkills([skill], 'Please review this pull request for regressions.')
 
   assert.deepEqual(matches, [skill])
+})
+
+test('built-in Interface Polish skill matches product UI and artifact design requests', () => {
+  const skills = getBuiltInSkillRecords()
+  const matches = findRelevantSkills(
+    skills,
+    'Polish this chat UI and make the HTML artifact feel less like generic AI slop.',
+    1
+  )
+
+  assert.equal(matches[0]?.id, 'builtin:interface-polish')
+  assert.equal(matches[0]?.name, 'Interface Polish')
+  assert.equal(matches[0]?.source, 'builtin')
+  assert.equal(matches[0]?.suggestedMode, 'execute')
+  assert.match(matches[0]?.content || '', /## Instructions/)
+  assert.match(matches[0]?.instructions || '', /Review the rendered result in a real browser/)
+})
+
+test('Interface Polish does not match unrelated implementation requests', () => {
+  const skills = getBuiltInSkillRecords()
+  const requests = [
+    'Fix the SQLite migration rollback.',
+    'Design a REST API schema.',
+    'Write an HTML parser in Rust.',
+    'Redesign the database schema.',
+    'Polish this README.',
+  ]
+
+  for (const request of requests) {
+    const matches = findRelevantSkills(skills, request, skills.length)
+
+    assert.equal(
+      matches.some((skill) => skill.id === 'builtin:interface-polish'),
+      false,
+      `Interface Polish should not match: ${request}`
+    )
+  }
 })

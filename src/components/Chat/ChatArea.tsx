@@ -1,23 +1,26 @@
 import { useRef, useEffect, useState, useMemo, useCallback, useLayoutEffect } from 'react'
-import { Settings, Settings2, Loader2 } from 'lucide-react'
+import { Settings, Settings2 } from 'lucide-react'
 import { useChatStore } from '../../stores/chat'
 import { useProviderStore } from '../../stores/providers'
 import { useUIStore } from '../../stores/ui'
+import { usePermissionStore } from '../../stores/permissions'
 import { useContextStore } from '../../stores/context'
 import { useWorkspaceStore } from '../../stores/workspaces'
 import { useArtifactStore } from '../../stores/artifacts'
 import { useClarificationStore, type ClarificationRequest } from '../../stores/clarification'
 import { MessageList } from './MessageList'
 import { ChatInput } from './ChatInput'
+import { InlineApprovals } from '../Thread/InlineApprovals'
 import { ModeSelector } from '../ModeSelector/ModeSelector'
 import { WorkspaceSelector } from '../Workspace/WorkspaceSelector'
 import { ModelSelector } from '../Model/ModelSelector'
-import { ShimmerText, BrailleLoader } from '../StatusIndicators'
+import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
 import { TodoPanel } from '../Todo/TodoPanel'
 import { MutedPathsBackground } from './MutedPathsBackground'
 import welcomeBannerUrl from '../../assets/branding/jelico-banner.png'
 import { formatElapsedTime } from '../../utils/format'
 import { notifyUserEvent } from '../../lib/notifications'
+import { extensionForPath, kindForPath } from '../../../shared/fileTypes'
 
 // Minimum display time for status messages (ms)
 const MIN_STATUS_DISPLAY_MS = 600
@@ -30,6 +33,8 @@ export function ChatArea() {
     streamingToolCalls,
     streamingToolResults,
     streamingSegments,
+    reasoningContent,
+    isReasoning,
     systemNotifications,
     activeConversationId,
     regenerateLastResponse,
@@ -201,11 +206,12 @@ export function ChatArea() {
     const rawLang = String(args.language || '').toLowerCase()
     const rawTitle = String(args.title || '').toLowerCase()
     const capitalize = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value)
+    const titleKind = kindForPath(rawTitle)
 
-    if (rawType === 'html' || rawTitle.endsWith('.html') || rawTitle.endsWith('.htm')) return 'HTML page'
-    if (rawType === 'svg' || rawTitle.endsWith('.svg')) return 'SVG graphic'
-    if (rawType === 'mermaid' || rawTitle.endsWith('.mmd')) return 'diagram'
-    if (rawType === 'document') return rawTitle.endsWith('.md') ? 'markdown document' : 'document'
+    if (rawType === 'html' || titleKind === 'html') return 'HTML page'
+    if (rawType === 'svg' || titleKind === 'svg') return 'SVG graphic'
+    if (rawType === 'mermaid' || titleKind === 'mermaid') return 'diagram'
+    if (rawType === 'document') return extensionForPath(rawTitle) === 'md' ? 'markdown document' : 'document'
     if (rawType === 'code') return rawLang ? `${capitalize(rawLang)} code` : 'code'
     if (rawLang) return `${capitalize(rawLang)} code`
     return rawType || 'artifact'
@@ -242,7 +248,13 @@ export function ChatArea() {
     }
   }
 
-  const showBottomStatusRow = isStreaming || isCompacting || isProcessing || modeTransitioning
+  const hasPendingInlineApproval = usePermissionStore((state) =>
+    state.mainProcessRequests.some((request) => request.conversationId === activeConversationId)
+  )
+  const hasActiveClarification = useClarificationStore((state) =>
+    Boolean(activeConversationId && state.requestsByConversation[activeConversationId])
+  )
+  const showBottomStatusRow = !hasPendingInlineApproval && !hasActiveClarification && (isStreaming || isCompacting || isProcessing || modeTransitioning)
 
   useEffect(() => {
     if (!showBottomStatusRow) {
@@ -509,15 +521,27 @@ export function ChatArea() {
           })()
         : processingMessage || 'Processing...'
 
+  const pendingBottomTool = streamingToolCalls.find((toolCall) =>
+    !streamingToolResults.some((result) => result.toolCallId === toolCall.id)
+  )
+  const bottomActivityToolName = toolInputProgress?.toolName ?? pendingBottomTool?.name
+  const bottomActivityState = bottomActivityToolName
+    ? activityStateForTool(bottomActivityToolName)
+    : isCompacting
+      ? 'solving'
+      : isReasoning
+        ? 'breathing'
+        : streamingContent
+          ? 'composing'
+          : 'working'
+
   // Show new chat UI when no conversation selected OR empty conversation
   const showNewChatUI = !activeConversationId || (messages.length === 0 && !isStreaming)
   const chatFontScale = chatFontPt / 10.5
   const chatContainerClass = canvasOpen
     ? 'max-w-3xl mx-auto py-6 px-4'
     : 'w-full py-6 px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
-  const footerContainerClass = canvasOpen
-    ? 'max-w-3xl mx-auto px-4'
-    : 'w-full px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
+  const footerContainerClass = 'w-full max-w-3xl mx-auto px-4 pb-3'
   const welcomeContainerClass = canvasOpen
     ? 'w-full max-w-3xl mx-auto px-4'
     : 'w-full px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
@@ -551,6 +575,7 @@ export function ChatArea() {
                 disabled={!activeProviderId || !activeModel}
                 isStreaming={isStreaming}
               />
+              <InlineApprovals />
             </div>
           </div>
         </div>
@@ -576,6 +601,8 @@ export function ChatArea() {
               messages={messages}
               isStreaming={isStreaming}
               streamingContent={isStreaming ? streamingContent : undefined}
+              streamingReasoning={isStreaming && reasoningContent ? reasoningContent : undefined}
+              isReasoning={isReasoning}
               streamingStartedAt={isStreaming ? streamingStartTime : undefined}
               streamingToolCalls={isStreaming ? streamingToolCalls : undefined}
               streamingToolResults={isStreaming ? streamingToolResults : undefined}
@@ -585,6 +612,8 @@ export function ChatArea() {
               onRetryUnansweredMessage={handleRetryUnansweredMessage}
               userName={userName || undefined}
             />
+
+            <InlineApprovals />
 
             {interruptedStream && !isStreaming && (
               <div className="mt-4 rounded-lg border border-border bg-bg-surface px-3 py-2 flex items-center justify-between gap-3">
@@ -627,11 +656,11 @@ export function ChatArea() {
                 className="sticky z-10 flex items-center gap-2 mt-4 py-1 bg-bg-void"
                 style={{ bottom: todoPanelHeight > 0 ? `${todoPanelHeight + 8}px` : '0px' }}
               >
-                <BrailleLoader className="text-accent status-line-loader" />
+                <ActivityOrb state={bottomActivityState} />
                 <div className="flex items-center gap-1.5">
-                  <ShimmerText className="text-sm text-text-secondary">
+                  <span className="text-sm text-text-secondary">
                     {bottomStatusMessage}
-                  </ShimmerText>
+                  </span>
                   {isStreaming && streamingStartTime && (
                     <span className="text-sm text-text-muted">
                       ({formatElapsedTime(Date.now() - streamingStartTime)})
@@ -659,8 +688,7 @@ export function ChatArea() {
 
       {/* Input area */}
       <div className="pane-surface border-t border-border">
-        <div className={`${footerContainerClass} pt-0 pb-0`}>
-          {/* Mode selector rail flush to top separator */}
+        <div className={`${footerContainerClass} pt-0`}>
           <div className="-mx-4 px-4 py-0">
             <ModeSelector flatTop />
           </div>
@@ -1256,7 +1284,6 @@ function NewChatView({ disabled, isStreaming }: NewChatViewProps) {
         )}
       </div>
 
-      {/* Mode selector */}
       <div className="relative z-10 flex justify-center">
         <ModeSelector />
       </div>
@@ -1311,10 +1338,10 @@ function NewChatView({ disabled, isStreaming }: NewChatViewProps) {
       {/* Processing indicator - show during first message send */}
       {isStreaming && (
         <div className="relative z-10 flex items-center justify-center gap-2 mb-4">
-          <Loader2 className="w-4 h-4 text-accent animate-spin" />
-          <ShimmerText className="text-sm">
+          <ActivityOrb state="connecting" />
+          <span className="text-sm">
             Starting conversation...
-          </ShimmerText>
+          </span>
         </div>
       )}
 

@@ -12,6 +12,7 @@ import {
   sanitizeFilename,
 } from './artifactFiles'
 import { notifyGithubBackupDataChanged } from './githubBackup.js'
+import { isOutsidePath } from '../lib/toolPaths'
 
 // Simple JSON file-based storage for Phase 1
 // More reliable than sql.js with Electron bundling
@@ -26,6 +27,8 @@ interface DbSchema {
   memories: MemoryRow[]
   permissions: PermissionRow[]
   todos: TodoRow[]
+  agent_profiles: AgentProfileRow[]
+  agent_teams: AgentTeamRow[]
 }
 
 let db: DbSchema = {
@@ -38,6 +41,8 @@ let db: DbSchema = {
   memories: [],
   permissions: [],
   todos: [],
+  agent_profiles: [],
+  agent_teams: [],
 }
 
 function getDbPath() {
@@ -68,6 +73,12 @@ function loadDb(): void {
       }
       if (!db.todos) {
         db.todos = []
+      }
+      if (!db.agent_profiles) {
+        db.agent_profiles = []
+      }
+      if (!db.agent_teams) {
+        db.agent_teams = []
       }
       // Provider visibility migration: ensure legacy records have explicit flag.
       if (db.providers?.length) {
@@ -118,6 +129,8 @@ function loadDb(): void {
       memories: [],
       permissions: [],
       todos: [],
+      agent_profiles: [],
+      agent_teams: [],
     }
   }
 }
@@ -887,6 +900,7 @@ interface ArtifactRow {
   // Versioning fields
   base_artifact_id: string | null  // null = this is the base version
   revision: number                  // 1 for base, 2+ for revisions
+  workspace_mutable?: boolean
 }
 
 interface ArtifactInput {
@@ -896,6 +910,7 @@ interface ArtifactInput {
   content: string
   language?: string
   filePath?: string
+  workspaceMutable?: boolean
   baseArtifactId?: string  // For creating revisions
 }
 
@@ -941,7 +956,7 @@ function recoverRenamedArtifact(artifact: ArtifactRow): string | null {
 function hydrateArtifactContent(artifact: ArtifactRow): ArtifactRow | null {
   if (artifact.file_path && artifactFileExists(artifact.file_path)) {
     const content = readArtifactFile(artifact.file_path)
-    if (content !== null && content.length > 0) {
+    if (content !== null) {
       return { ...artifact, content }
     }
   }
@@ -955,7 +970,7 @@ function hydrateArtifactContent(artifact: ArtifactRow): ArtifactRow | null {
       saveDb()
 
       const content = readArtifactFile(recovered)
-      if (content !== null && content.length > 0) {
+      if (content !== null) {
         return { ...artifact, content }
       }
     }
@@ -1053,7 +1068,7 @@ export const artifactDb = {
     if (revisions.length === 0) return null
 
     for (let i = revisions.length - 1; i >= 0; i -= 1) {
-      if (hasPersistedArtifactContent(revisions[i])) {
+      if (hydrateArtifactContent(revisions[i])) {
         return revisions[i]
       }
     }
@@ -1077,7 +1092,7 @@ export const artifactDb = {
     let workspacePath: string | null = null
     if (artifact.conversationId) {
       const conversation = db.conversations.find(c => c.id === artifact.conversationId)
-      if (conversation?.workspace_id) {
+      if (artifact.workspaceMutable !== false && conversation?.workspace_id) {
         const workspace = db.workspaces.find(w => w.id === conversation.workspace_id)
         if (workspace) {
           workspacePath = workspace.path
@@ -1110,6 +1125,7 @@ export const artifactDb = {
       updated_at: now,
       base_artifact_id: artifact.baseArtifactId || null,
       revision: artifact.baseArtifactId ? this.getNextRevision(artifact.baseArtifactId) : 1,
+      workspace_mutable: workspacePath !== null,
     }
 
     db.artifacts.push(record)
@@ -1148,13 +1164,28 @@ export const artifactDb = {
       return null
     }
 
+    let latestWorkspaceMutable = latest.workspace_mutable
+    if (latestWorkspaceMutable === undefined && latest.file_path && latest.conversation_id) {
+      const conversation = db.conversations.find(c => c.id === latest.conversation_id)
+      const workspace = conversation?.workspace_id
+        ? db.workspaces.find(w => w.id === conversation.workspace_id)
+        : undefined
+      if (workspace) {
+        const relative = path.relative(workspace.path, latest.file_path)
+        latestWorkspaceMutable = relative !== '' && !isOutsidePath(workspace.path, latest.file_path)
+      } else {
+        latestWorkspaceMutable = false
+      }
+    }
+
     return this.create({
       conversationId: latest.conversation_id || undefined,
       type: updates.type || latest.type,
       title: updates.title || latest.title,
-      content: updates.content || latest.content,
+      content: updates.content ?? latest.content,
       language: updates.language || latest.language || undefined,
       filePath: updates.filePath || latest.file_path || undefined,
+      workspaceMutable: updates.workspaceMutable ?? latestWorkspaceMutable,
       baseArtifactId: trueBaseId,
     })
   },
@@ -1241,63 +1272,85 @@ export const artifactDb = {
     newWorkspacePath: string | null
   ): { transferred: number; failed: number; errors: string[] } {
     const artifacts = db.artifacts.filter(a => a.conversation_id === conversationId)
-    let transferred = 0
-    let failed = 0
     const errors: string[] = []
+    const plans: Array<{ artifact: ArtifactRow; content: string; newPath: string }> = []
 
+    // Preflight every artifact before touching files or rows.
     for (const artifact of artifacts) {
       try {
-        // Read content from current location
         let content: string | null = null
         if (artifact.file_path && artifactFileExists(artifact.file_path)) {
           content = readArtifactFile(artifact.file_path)
-        } else if (artifact.content) {
+          if (content === null) throw new Error('Unable to read artifact file')
+        } else if (typeof artifact.content === 'string' && artifact.content.length > 0) {
           content = artifact.content
         }
-
-        if (!content) {
-          errors.push(`${artifact.title}: No content found`)
-          failed++
-          continue
-        }
-
-        // Calculate new file path
-        const newPath = getArtifactFilePath(
-          artifact.id,
-          conversationId,
-          artifact.type,
-          artifact.language,
-          newWorkspacePath,
-          artifact.title
-        )
-
-        // Ensure destination directory exists
-        const dir = path.dirname(newPath)
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true })
-        }
-
-        // Write to new location
-        fs.writeFileSync(newPath, content, 'utf-8')
-
-        // Delete old file if different location
-        if (artifact.file_path && artifact.file_path !== newPath && fs.existsSync(artifact.file_path)) {
-          fs.unlinkSync(artifact.file_path)
-        }
-
-        // Update artifact record
-        artifact.file_path = newPath
-        artifact.updated_at = Date.now()
-
-        transferred++
+        if (content === null) throw new Error('No content found')
+        plans.push({
+          artifact,
+          content,
+          newPath: getArtifactFilePath(
+            artifact.id,
+            conversationId,
+            artifact.type,
+            artifact.language,
+            newWorkspacePath,
+            artifact.title
+          ),
+        })
       } catch (err) {
         errors.push(`${artifact.title}: ${err instanceof Error ? err.message : String(err)}`)
-        failed++
+      }
+    }
+    if (errors.length > 0) {
+      return { transferred: 0, failed: errors.length, errors }
+    }
+
+    const written: Array<{ newPath: string; oldPath: string | null; oldContent: string; existed: boolean; previousContent: string | null }> = []
+    try {
+      for (const plan of plans) {
+        const oldPath = plan.artifact.file_path
+        const existed = fs.existsSync(plan.newPath)
+        const previousContent = existed ? fs.readFileSync(plan.newPath, 'utf-8') : null
+        written.push({ newPath: plan.newPath, oldPath, oldContent: plan.content, existed, previousContent })
+        const dir = path.dirname(plan.newPath)
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
+        fs.writeFileSync(plan.newPath, plan.content, 'utf-8')
+      }
+    } catch (err) {
+      for (const file of written) {
+        try {
+          if (file.existed) {
+            fs.writeFileSync(file.newPath, file.previousContent ?? file.oldContent, 'utf-8')
+          } else if (fs.existsSync(file.newPath)) {
+            fs.unlinkSync(file.newPath)
+          }
+        } catch {
+          // Preserve the original transfer error after best-effort rollback.
+        }
+      }
+      return {
+        transferred: 0,
+        failed: plans.length,
+        errors: [`Transfer failed: ${err instanceof Error ? err.message : String(err)}`],
       }
     }
 
+    // Commit only after every destination write succeeds.
+    for (const plan of plans) {
+      if (plan.artifact.file_path && plan.artifact.file_path !== plan.newPath && fs.existsSync(plan.artifact.file_path)) {
+        try {
+          fs.unlinkSync(plan.artifact.file_path)
+        } catch {
+          // Old-file cleanup is best-effort after a successful transfer commit.
+        }
+      }
+      plan.artifact.file_path = plan.newPath
+      plan.artifact.workspace_mutable = newWorkspacePath !== null
+      plan.artifact.updated_at = Date.now()
+    }
     saveDb()
-    return { transferred, failed, errors }
+    return { transferred: plans.length, failed: 0, errors: [] }
   },
 }
 
@@ -1520,72 +1573,27 @@ export const permissionDb = {
     actionPattern: string,
     workspaceId?: string
   ): PermissionRow | null {
-    // First check workspace-specific permission
-    if (workspaceId) {
-      const workspacePermission = db.permissions.find(
-        p => p.tool_name === toolName &&
-          p.action_pattern === actionPattern &&
-          p.workspace_id === workspaceId
-      )
-      if (workspacePermission) return workspacePermission
-    }
-
-    // Fall back to global permission
     return db.permissions.find(
       p => p.tool_name === toolName &&
         p.action_pattern === actionPattern &&
-        p.workspace_id === null
+        p.workspace_id === (workspaceId ?? null)
     ) || null
   },
 
-  // Check if an action is permitted
+  // Only exact workspace-scoped rows can auto-approve an action. Legacy wildcard
+  // and workspace-less rows remain visible for cleanup but are never honored.
   checkPermission(
     toolName: string,
     action: string,
     workspaceId?: string
   ): PermissionAction | null {
-    // Look for exact match first
-    let permission = this.getByToolAndPattern(toolName, action, workspaceId)
-    if (permission) return permission.permission
-
-    // Look for wildcard patterns (e.g., "read:*" matches "read:/path/to/file")
-    const permissions = this.list(workspaceId)
-    for (const p of permissions) {
-      if (p.tool_name !== toolName) continue
-
-      // Check if pattern matches
-      if (this.matchesPattern(p.action_pattern, action)) {
-        return p.permission
-      }
-    }
-
-    // Backward compatibility: earlier builds stored project-level write/command
-    // approvals as exact action strings. Treat any persisted allow_always for these
-    // tools as tool-scoped project approval.
-    if (toolName === 'write_file' || toolName === 'execute_command') {
-      const legacyBroadAllow = permissions.find(
-        p => p.tool_name === toolName && p.permission === 'allow_always'
-      )
-      if (legacyBroadAllow) {
-        return 'allow_always'
-      }
-    }
-
-    return null // No permission found, should prompt user
-  },
-
-  matchesPattern(pattern: string, action: string): boolean {
-    // Simple glob matching
-    if (pattern === '*') return true
-    if (pattern === action) return true
-
-    // Handle trailing wildcard
-    if (pattern.endsWith('*')) {
-      const prefix = pattern.slice(0, -1)
-      return action.startsWith(prefix)
-    }
-
-    return false
+    if (!workspaceId || toolName === 'execute_script') return null
+    const permission = db.permissions.find(
+      p => p.tool_name === toolName &&
+        p.action_pattern === action &&
+        p.workspace_id === workspaceId
+    )
+    return permission?.permission ?? null
   },
 
   create(permission: PermissionInput): PermissionRow {
@@ -1781,5 +1789,136 @@ export const todoDb = {
     } catch (err) {
       console.error('[Migration] Failed to migrate todos from localStorage:', err)
     }
+  },
+}
+
+// Agent profile types and operations (agent roster data layer)
+interface AgentProfileRow {
+  id: string
+  name: string
+  role_prompt: string
+  mode: string
+  model: string | null
+  tools: string | null // JSON array of tool names; null = mode defaults
+  enabled: number
+  created_at: number
+  updated_at: number
+}
+
+type AgentProfileRowInput = Omit<AgentProfileRow, 'id' | 'created_at' | 'updated_at'>
+type AgentProfileRowUpdate = Partial<Omit<AgentProfileRow, 'id' | 'created_at' | 'updated_at'>>
+
+export const agentProfileDb = {
+  list(): AgentProfileRow[] {
+    // Preserve insertion order for stable roster ordering.
+    return [...db.agent_profiles]
+  },
+
+  get(id: string): AgentProfileRow | null {
+    return db.agent_profiles.find(p => p.id === id) || null
+  },
+
+  create(profile: AgentProfileRowInput): AgentProfileRow {
+    const now = Date.now()
+    const record: AgentProfileRow = {
+      ...profile,
+      id: uuid(),
+      enabled: profile.enabled ?? 1,
+      created_at: now,
+      updated_at: now,
+    }
+
+    db.agent_profiles.push(record)
+    saveDb()
+    return record
+  },
+
+  update(id: string, updates: AgentProfileRowUpdate): AgentProfileRow | null {
+    const profile = db.agent_profiles.find(p => p.id === id)
+    if (!profile) return null
+
+    if (updates.name !== undefined) profile.name = updates.name
+    if (updates.role_prompt !== undefined) profile.role_prompt = updates.role_prompt
+    if (updates.mode !== undefined) profile.mode = updates.mode
+    if (updates.model !== undefined) profile.model = updates.model
+    if (updates.tools !== undefined) profile.tools = updates.tools
+    if (updates.enabled !== undefined) profile.enabled = updates.enabled
+    profile.updated_at = Date.now()
+
+    saveDb()
+    return profile
+  },
+
+  delete(id: string): boolean {
+    const nextProfiles = db.agent_profiles.filter(p => p.id !== id)
+    if (nextProfiles.length === db.agent_profiles.length) return false
+
+    db.agent_profiles = nextProfiles
+    saveDb()
+    return true
+  },
+}
+
+// Agent team types and operations (agent roster data layer)
+interface AgentTeamRow {
+  id: string
+  name: string
+  lead_mode: string
+  council_target: number
+  council_max_rounds: number
+  council_min_reviewers: number
+  created_at: number
+  updated_at: number
+}
+
+type AgentTeamRowInput = Omit<AgentTeamRow, 'id' | 'created_at' | 'updated_at'>
+type AgentTeamRowUpdate = Partial<Omit<AgentTeamRow, 'id' | 'created_at' | 'updated_at'>>
+
+export const agentTeamDb = {
+  list(): AgentTeamRow[] {
+    // Preserve insertion order for stable team ordering.
+    return [...db.agent_teams]
+  },
+
+  get(id: string): AgentTeamRow | null {
+    return db.agent_teams.find(t => t.id === id) || null
+  },
+
+  create(team: AgentTeamRowInput): AgentTeamRow {
+    const now = Date.now()
+    const record: AgentTeamRow = {
+      ...team,
+      id: uuid(),
+      created_at: now,
+      updated_at: now,
+    }
+
+    db.agent_teams.push(record)
+    saveDb()
+    return record
+  },
+
+  update(id: string, updates: AgentTeamRowUpdate): AgentTeamRow | null {
+    const team = db.agent_teams.find(t => t.id === id)
+    if (!team) return null
+
+    if (updates.name !== undefined) team.name = updates.name
+    if (updates.lead_mode !== undefined) team.lead_mode = updates.lead_mode
+    if (updates.council_target !== undefined) team.council_target = updates.council_target
+    if (updates.council_max_rounds !== undefined) team.council_max_rounds = updates.council_max_rounds
+    if (updates.council_min_reviewers !== undefined) team.council_min_reviewers = updates.council_min_reviewers
+    team.updated_at = Date.now()
+
+    saveDb()
+    return team
+  },
+
+  delete(id: string): boolean {
+    const nextTeams = db.agent_teams.filter(t => t.id !== id)
+    if (nextTeams.length === db.agent_teams.length) return false
+
+    db.agent_teams = nextTeams
+    saveDb()
+    return true
   },
 }

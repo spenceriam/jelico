@@ -17,7 +17,7 @@ export function registerUpdateHandlers() {
   })
 
   ipcMain.handle('updates:openRelease', async (_event, url: string) => {
-    if (url) {
+    if (url && /^https?:\/\//i.test(url)) {
       await shell.openExternal(url)
     }
     return true

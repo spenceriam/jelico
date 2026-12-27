@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jelico UI/UX mockups</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0d0d10; --surface: #141418; --raised: #1a1a20; --ink: #e8e6e3; --muted: #a09a92; --faint: #6b6660; --line: #2a2926; --accent: #d4a574; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; }
+    main { width: min(1080px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 64px; }
+    header { max-width: 700px; margin-bottom: 30px; }
+    h1 { margin: 0 0 8px; font-size: clamp(26px, 5vw, 38px); font-weight: 500; letter-spacing: -0.025em; }
+    p { color: var(--muted); line-height: 1.65; }
+    .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    a { color: inherit; }
+    .entry { display: flex; min-height: 132px; flex-direction: column; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-decoration: none; transition: border-color 140ms ease, background-color 140ms ease; }
+    .entry:hover { border-color: var(--accent); background: var(--raised); }
+    .entry:focus-visible, .source:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .kind { color: var(--accent); font-size: 10px; }
+    h2 { margin: 12px 0 5px; font-size: 15px; font-weight: 500; }
+    .entry p { margin: 0; font-size: 12px; }
+    .entry span:last-child { margin-top: auto; padding-top: 14px; color: var(--faint); font-size: 10px; }
+    .source { display: inline-block; margin-top: 24px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 640px) { .catalog { grid-template-columns: minmax(0, 1fr); } main { padding-top: 28px; } }
+    @media (prefers-reduced-motion: reduce) { .entry { transition: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Jelico UI/UX mockups</h1>
+      <p>The compact-UI preview follows Jelico's shell geometry and reuses production thread components. Older standalone studies remain available as archived explorations, not as the direction for the current app.</p>
+    </header>
+    <div class="catalog">
+      <a class="entry" href="./libraries-dev-lab.html">
+        <span class="kind">Compact Jelico UI</span>
+        <h2>Conversation, activity, and agent teams</h2>
+        <p>Jelico shell and message/tool geometry with production activity, approvals, and agent avatars, plus the original mode rail, a normal document Canvas, and Agents & Teams previews.</p>
+        <span>Run through Vite; uses the production components</span>
+      </a>
+      <a class="entry" href="./thread-calm-v2.html">
+        <span class="kind">Archived thread study</span>
+        <h2>Calm conversation</h2>
+        <p>Progressive disclosure for reasoning, tools, sub-agents, approvals, artifacts, and composer states.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./thread-states.html">
+        <span class="kind">Archived thread study</span>
+        <h2>Activity and failure states</h2>
+        <p>Thinking, running tools, failed actions, sub-agent work, and permission requests in one reference flow.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./jelico-thread.html">
+        <span class="kind">Archived card study</span>
+        <h2>Extended conversation surfaces</h2>
+        <p>Document, browser, credential, terminal, artifact, image-generation, and approval card explorations.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./agent-team-settings.html">
+        <span class="kind">Archived settings study</span>
+        <h2>Agent profiles and teams</h2>
+        <p>Lead configuration, specialist roster, model inheritance, role capabilities, and team modes.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./beautifului-lab.html">
+        <span class="kind">Archived component lab</span>
+        <h2>Beautiful UI in Jelico tokens</h2>
+        <p>The original 27-component interaction and anatomy study translated into Jelico's visual language.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./beautifului-review.html">
+        <span class="kind">Archived design review</span>
+        <h2>Beautiful UI evaluation</h2>
+        <p>Component scores, adoption notes, and the reasoning behind the initial thread foundation.</p>
+        <span>Standalone HTML</span>
+      </a>
+      <a class="entry" href="./beautifului-registry/MANIFEST.md">
+        <span class="kind">Source manifest</span>
+        <h2>Vendored reference registry</h2>
+        <p>Source slugs, extracted files, license notes, and coverage for the Beautiful UI reference components.</p>
+        <span>27 components; reference only</span>
+      </a>
+    </div>
+    <a class="source" href="https://libraries.dev">Libraries.dev component source and documentation</a>
+  </main>
+</body>
+</html>

@@ -5,10 +5,9 @@
  * similar to the main AI status line.
  */
 
-import { Bot } from 'lucide-react'
 import { useAgentStore } from '../../stores/agents'
 import { useChatStore } from '../../stores/chat'
-import { BrailleLoader } from '../StatusIndicators'
+import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
 
 export function SubAgentStatusLine() {
   const { agents } = useAgentStore()
@@ -30,10 +29,17 @@ export function SubAgentStatusLine() {
         // Do not show raw streamed model text (can leak API/protocol internals).
         let status = 'Thinking...'
         const latestMessage = sanitizeStatusMessage(agent.latestUpdate?.message)
+        const pendingTool = [...agent.toolCalls].reverse().find((tc) => tc.result === undefined)
+        const activityState = agent.status !== 'running'
+          ? null
+          : pendingTool
+            ? activityStateForTool(pendingTool.name)
+            : 'breathing'
 
-        if (agent.toolCalls.length > 0) {
+        if (agent.status === 'waiting_for_input') {
+          status = 'Waiting for input...'
+        } else if (agent.toolCalls.length > 0) {
           // Prefer real tool activity over stale "Starting..." progress updates.
-          const pendingTool = [...agent.toolCalls].reverse().find((tc) => tc.result === undefined)
           const lastTool = pendingTool ?? agent.toolCalls[agent.toolCalls.length - 1]
           status = getToolStatus(lastTool.name, lastTool.args, !!lastTool.result)
         } else if (latestMessage) {
@@ -45,10 +51,7 @@ export function SubAgentStatusLine() {
             key={agent.id}
             className="flex items-center gap-2 py-0.5 text-text-secondary"
           >
-            <div className="flex items-center gap-1.5 text-accent/70">
-              <Bot className="w-3 h-3" />
-              <BrailleLoader className="text-sm" />
-            </div>
+            {activityState && <ActivityOrb state={activityState} />}
             <span className="text-xs font-medium text-text-muted">
               {agent.displayName || agent.name}:
             </span>

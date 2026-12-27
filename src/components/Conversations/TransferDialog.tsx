@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { FolderOpen, FolderX, AlertTriangle, Check } from 'lucide-react'
 import { useChatStore } from '../../stores/chat'
 import { useWorkspaceStore } from '../../stores/workspaces'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 
 interface Workspace {
   id: string
@@ -115,13 +116,17 @@ export function TransferDialog({
     }
   }
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  useDialogFocus(true, dialogRef, onClose, closeButtonRef)
+
   const targetLabel = selectedWorkspaceId
     ? selectedWorkspace?.name || workspaces.find(w => w.id === selectedWorkspaceId)?.name || 'Unknown'
     : 'Sandbox'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm">
-      <div className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-md w-full mx-4 overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Move conversation" tabIndex={-1} className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-md w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
@@ -226,6 +231,7 @@ export function TransferDialog({
         {!result && (
           <div className="px-6 py-4 border-t border-border flex justify-end gap-2">
             <button
+              ref={closeButtonRef}
               onClick={onClose}
               disabled={isTransferring}
               className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded-lg transition-colors"

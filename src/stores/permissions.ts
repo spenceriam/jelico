@@ -26,20 +26,7 @@ function rowToPermission(row: PermissionRecord): Permission {
   }
 }
 
-function getRememberedActionPattern(toolName: string, action: string): string {
-  if (toolName === 'write_file') {
-    return 'Write to:*'
-  }
-
-  if (toolName === 'execute_command') {
-    return 'Run:*'
-  }
-
-  const separatorIndex = action.indexOf(':')
-  if (separatorIndex !== -1) {
-    return `${action.slice(0, separatorIndex + 1)}*`
-  }
-
+function getRememberedActionPattern(_toolName: string, action: string): string {
   return action
 }
 
@@ -47,10 +34,12 @@ function getRememberedActionPattern(toolName: string, action: string): string {
 export interface MainProcessRequest {
   requestId: string
   toolName: string
+  toolCallId?: string
   action: string
   description: string
   preview?: string
   workspaceId?: string
+  conversationId?: string
 }
 
 interface PendingRequest {
@@ -67,6 +56,8 @@ interface PermissionStore {
   permissions: Permission[]
   pendingRequest: PendingRequest | null
   mainProcessRequest: MainProcessRequest | null
+  /** Full FIFO queue; mainProcessRequest is always requests[0]. */
+  mainProcessRequests: MainProcessRequest[]
   allowAllSession: boolean
   sessionPermissions: Array<{ key: string; permission: PermissionAction }>
   isLoading: boolean
@@ -75,7 +66,7 @@ interface PermissionStore {
   loadPermissions: (workspaceId?: string) => Promise<void>
   checkPermission: (toolName: string, action: string, workspaceId?: string) => Promise<PermissionAction | null>
   requestPermission: (toolName: string, action: string, description: string, workspaceId?: string) => Promise<{ permission: PermissionAction; remembered: boolean }>
-  grantPermission: (permission: PermissionAction, remember: boolean) => void
+  grantPermission: (permission: PermissionAction, remember: boolean) => Promise<void>
   createPermission: (permission: {
     toolName: string
     actionPattern: string
@@ -85,8 +76,8 @@ interface PermissionStore {
   deletePermission: (id: string) => Promise<void>
   clearOncePermissions: () => Promise<void>
   // Main process permission handling
-  setMainProcessRequest: (request: MainProcessRequest | null) => void
-  respondToMainProcess: (permission: PermissionAction, remember: boolean) => Promise<void>
+  setMainProcessRequest: (request: MainProcessRequest | null, prepend?: boolean) => void
+  respondToMainProcess: (permission: PermissionAction, remember: boolean, requestId?: string) => Promise<void>
   // Session settings
   loadAllowAllSession: () => Promise<void>
   setAllowAllSession: (allow: boolean) => Promise<void>
@@ -96,10 +87,13 @@ interface PermissionStore {
   setupMainProcessListener: () => () => void
 }
 
+const permissionResponsesInFlight = new Set<string>()
+
 export const usePermissionStore = create<PermissionStore>((set, get) => ({
   permissions: [],
   pendingRequest: null,
   mainProcessRequest: null,
+  mainProcessRequests: [],
   allowAllSession: false,
   sessionPermissions: [],
   isLoading: false,
@@ -145,7 +139,7 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
     if (!pendingRequest) return
 
     // If remembering, save the permission
-    if (remember && permission !== 'allow_once') {
+    if (remember && permission !== 'allow_once' && pendingRequest.workspaceId && pendingRequest.toolName !== 'execute_script') {
       await get().createPermission({
         toolName: pendingRequest.toolName,
         actionPattern: getRememberedActionPattern(pendingRequest.toolName, pendingRequest.action),
@@ -204,51 +198,104 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
   },
 
   // Handle permission request from main process (during tool execution)
-  setMainProcessRequest: (request) => {
-    set({ mainProcessRequest: request })
+  setMainProcessRequest: (request, prepend = false) => {
+    if (!request) {
+      set({ mainProcessRequests: [], mainProcessRequest: null })
+      return
+    }
+    set((state) => {
+      const existingIndex = state.mainProcessRequests.findIndex((r) => r.requestId === request.requestId)
+      const queue = [...state.mainProcessRequests]
+      if (existingIndex >= 0) {
+        queue[existingIndex] = request
+      } else if (prepend) {
+        queue.unshift(request)
+      } else {
+        queue.push(request)
+      }
+      return { mainProcessRequests: queue, mainProcessRequest: queue[0] ?? null }
+    })
   },
 
-  respondToMainProcess: async (permission, remember) => {
-    const { mainProcessRequest } = get()
-    if (!mainProcessRequest) return
+  respondToMainProcess: async (permission, remember, requestId) => {
+    const { mainProcessRequests } = get()
+    const target = requestId
+      ? mainProcessRequests.find((r) => r.requestId === requestId)
+      : mainProcessRequests[0]
+    if (!target) {
+      throw new Error('Permission request no longer exists')
+    }
+    if (permissionResponsesInFlight.has(target.requestId)) {
+      throw new Error('Permission response already in progress')
+    }
 
+    const removeFromQueue = () => {
+      set((state) => {
+        const queue = state.mainProcessRequests.filter((r) => r.requestId !== target.requestId)
+        return { mainProcessRequests: queue, mainProcessRequest: queue[0] ?? null }
+      })
+    }
+
+    permissionResponsesInFlight.add(target.requestId)
     try {
-      await window.jelico.permissions.respond({
-        requestId: mainProcessRequest.requestId,
+      const response = await window.jelico.permissions.respond({
+        requestId: target.requestId,
         permission,
         remember,
-        toolName: mainProcessRequest.toolName,
-        action: mainProcessRequest.action,
-        workspaceId: mainProcessRequest.workspaceId,
+        toolName: target.toolName,
+        action: target.action,
+        workspaceId: target.workspaceId,
+        conversationId: target.conversationId,
+        scope: target.toolName === 'execute_script'
+          ? 'once'
+          : permission === 'allow_always' && target.workspaceId
+            ? 'workspace'
+            : 'session',
       })
+      if (response && response.success === false) {
+        removeFromQueue()
+        throw new Error(response.error || 'Permission response failed')
+      }
 
-      // If remembering, also create local permission
-      if (remember && permission !== 'allow_once') {
-        await get().createPermission({
-          toolName: mainProcessRequest.toolName,
-          actionPattern: getRememberedActionPattern(mainProcessRequest.toolName, mainProcessRequest.action),
-          permission,
-          workspaceId: mainProcessRequest.workspaceId,
-        })
+      removeFromQueue()
 
-        useToastStore.getState().addToast({
-          variant: 'success',
-          title: 'Permission remembered',
-          description: 'Jelico will reuse this permission in the current project.',
-        })
+      // Local persistence is best-effort after main has accepted the response.
+      if (remember && permission !== 'allow_once' && target.workspaceId && target.toolName !== 'execute_script') {
+        try {
+          await get().createPermission({
+            toolName: target.toolName,
+            actionPattern: getRememberedActionPattern(target.toolName, target.action),
+            permission,
+            workspaceId: target.workspaceId,
+          })
+
+          useToastStore.getState().addToast({
+            variant: 'success',
+            title: 'Permission remembered',
+            description: 'Jelico will reuse this permission in the current project.',
+          })
+        } catch (error) {
+          console.error('Failed to persist permission locally:', error)
+          useToastStore.getState().addToast({
+            variant: 'error',
+            title: 'Permission saved for this session only',
+            description: 'The main process accepted the action, but local persistence failed.',
+          })
+        }
       }
     } catch (error) {
       console.error('Failed to respond to main process:', error)
-    }
-
-    set({ mainProcessRequest: null })
-    try {
-      const nextRequest = await window.jelico.permissions.getPendingRequests()
-      if (nextRequest && !get().mainProcessRequest) {
-        get().setMainProcessRequest(nextRequest)
+      throw error
+    } finally {
+      permissionResponsesInFlight.delete(target.requestId)
+      try {
+        const nextRequest = await window.jelico.permissions.getPendingRequests()
+        if (nextRequest) {
+          get().setMainProcessRequest(nextRequest, true)
+        }
+      } catch (error) {
+        console.error('Failed to load pending permission request:', error)
       }
-    } catch (error) {
-      console.error('Failed to load pending permission request:', error)
     }
   },
 
@@ -296,17 +343,26 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
     const cleanup = window.jelico.permissions.onPermissionRequest((request) => {
       get().setMainProcessRequest(request)
     })
+    const cleanupCancel = window.jelico.permissions.onPermissionCancel(({ requestId }) => {
+      set((state) => {
+        const queue = state.mainProcessRequests.filter((request) => request.requestId !== requestId)
+        return { mainProcessRequests: queue, mainProcessRequest: queue[0] ?? null }
+      })
+    })
     void (async () => {
       try {
         const pending = await window.jelico.permissions.getPendingRequests()
-        if (pending && !get().mainProcessRequest) {
-          get().setMainProcessRequest(pending)
+        if (pending) {
+          get().setMainProcessRequest(pending, true)
         }
       } catch (error) {
         console.error('Failed to load pending permission request:', error)
       }
     })()
-    return cleanup
+    return () => {
+      cleanup()
+      cleanupCancel()
+    }
   },
 }))
 

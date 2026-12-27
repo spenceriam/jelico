@@ -1,6 +1,9 @@
 import { create } from 'zustand'
+import type { ArtifactType } from '../../shared/fileTypes'
 
-export type ArtifactType = 'code' | 'document' | 'html' | 'svg' | 'mermaid'
+// Single definition lives in shared/fileTypes.ts; re-exported here so existing
+// renderer imports keep working.
+export type { ArtifactType }
 
 export interface Artifact {
   id: string
@@ -10,6 +13,7 @@ export interface Artifact {
   content: string
   language?: string
   filePath?: string
+  workspaceMutable?: boolean
   createdAt: number
   updatedAt: number
   // Versioning
@@ -31,6 +35,7 @@ interface ArtifactRow {
   // Versioning fields (may be undefined in older records)
   base_artifact_id?: string | null
   revision?: number
+  workspace_mutable?: boolean
 }
 
 // Convert database row to store format
@@ -47,6 +52,7 @@ function rowToArtifact(row: ArtifactRow): Artifact {
     updatedAt: row.updated_at,
     baseArtifactId: row.base_artifact_id ?? undefined,
     revision: row.revision ?? 1,
+    workspaceMutable: row.workspace_mutable,
   }
 }
 
@@ -127,6 +133,7 @@ export const useArtifactStore = create<ArtifactStore>((set, get) => ({
         content: artifact.content,
         language: artifact.language,
         filePath: artifact.filePath,
+        workspaceMutable: artifact.workspaceMutable,
       })
 
       const newArtifact = rowToArtifact(row)
@@ -157,6 +164,7 @@ export const useArtifactStore = create<ArtifactStore>((set, get) => ({
         content: updates.content,
         language: updates.language,
         filePath: updates.filePath,
+        workspaceMutable: updates.workspaceMutable,
       })
 
       if (row) {

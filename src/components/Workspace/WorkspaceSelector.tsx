@@ -121,7 +121,7 @@ export function WorkspaceSelector() {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setDropdownOpen(!dropdownOpen)}
-        className="flex items-center gap-[0.55em] px-[0.9em] py-[0.45em] text-sm leading-tight text-text-secondary hover:text-text-primary bg-bg-elevated rounded-lg transition-colors"
+        className="flex items-center gap-[0.55em] border border-transparent px-[0.9em] py-[0.45em] text-sm leading-tight text-text-secondary hover:text-text-primary bg-transparent hover:bg-bg-elevated rounded-lg transition-colors"
       >
         {activeWorkspace ? (
           <>

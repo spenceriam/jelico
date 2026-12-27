@@ -21,6 +21,27 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.41.0',
+    date: '2026-12-27',
+    changes: {
+      added: [
+        'Added reusable thread card primitives with grouped tool chips, real streaming reasoning traces, and inline permission approvals while retaining the modal approval fallback (Fixes #198)',
+        'Added a shared file-type registry and document dispatcher so attachments and tool-opened files route to the appropriate editor, preview, image, diagram, or reveal-in-folder surface (Fixes #198)',
+        'Added agent profile and team foundations with settings, persistent storage, and spawn-time role, mode, and model resolution for sub-agents (Fixes #198)',
+        'Added the built-in Interface Polish skill and design reference documentation for calm product UI, truthful agent activity, accessible interaction, restrained motion, and browser-reviewed HTML artifacts (Fixes #198)',
+        'Integrated Libraries.dev Thinking Orbs for real activity, a pending-only Border Beam for approvals, and deterministic Bot Avatars for specialist profiles, with a current-UI React mockup catalog (Fixes #198)',
+      ],
+      changed: [
+        'Skill relevance scoring now ignores common request stop words during metadata and instruction-preview matching so incidental words such as `in` cannot inject unrelated skills (Fixes #198)',
+        'Default app and chat typography now starts at 9pt for new settings, while activity text stays stable beside a single orb and thread disclosures use keyboard-operable stroke-icon controls (Fixes #198)',
+        'Compact Jelico shell and thread surfaces now use 24px message avatars, tighter turn spacing, open thinking/tool rows, quieter header selectors, an integrated neutral composer with a footer mode dropdown, and a 400px default Canvas (Fixes #198)',
+      ],
+      fixed: [
+        'Thinking blocks now use the active theme surface for readable light-mode contrast, and approval actions wrap whole buttons instead of truncating labels in narrow layouts (Fixes #198)',
+      ],
+    },
+  },
+  {
     version: '0.40.0',
     date: '2026-05-11',
     changes: {

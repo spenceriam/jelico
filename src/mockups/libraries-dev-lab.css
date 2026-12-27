@@ -1,0 +1,243 @@
+:root {
+  color-scheme: dark;
+}
+
+:root.light {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  min-width: 320px;
+}
+
+button,
+a,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ldl-harness-root {
+  height: 100%;
+  background: var(--bg-deep);
+}
+
+.ldl-harness {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ldl-harness-link,
+.ldl-harness-theme,
+.ldl-harness-tabs button {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ldl-harness-link {
+  padding: 0 6px;
+}
+
+.ldl-harness-link:hover,
+.ldl-harness-theme:hover,
+.ldl-harness-tabs button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ldl-harness-label {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  color: var(--text-faint);
+}
+
+.ldl-harness-tabs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.ldl-harness-tabs button {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.ldl-harness-tabs button.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.ldl-harness-theme {
+  flex: none;
+  margin-left: auto;
+  padding: 0 8px;
+}
+
+.ldl-app {
+  position: relative;
+  display: flex;
+  height: calc(100% - 38px);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--text-primary);
+}
+
+.ldl-sidebar-toggle {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: 40;
+  display: flex;
+  padding: 6px;
+  transform: translateY(-50%);
+  border: 1px solid var(--border);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* Expanded collapse lives in the sidebar header; only expansion uses the floating control. */
+.ldl-sidebar-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ldl-canvas-preview {
+  width: min(320px, 38vw);
+}
+
+.ldl-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.ldl-settings {
+  display: flex;
+  width: min(960px, 94vw);
+  height: min(680px, 88vh);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-deep);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 35%);
+}
+
+@media (max-width: 900px) {
+  .ldl-harness-label {
+    display: none;
+  }
+
+  .ldl-harness {
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ldl-harness::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ldl-harness-tabs {
+    flex: none;
+  }
+
+  .ldl-harness-tabs button {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  .ldl-harness-tabs button svg {
+    display: none;
+  }
+
+  .ldl-sidebar-toggle {
+    top: 94px;
+    transform: none;
+  }
+
+  .ldl-mock-sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 45;
+    box-shadow: 12px 0 32px rgb(0 0 0 / 35%);
+  }
+
+  .ldl-canvas-preview {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 44;
+    width: min(90vw, 400px);
+    box-shadow: -12px 0 32px rgb(0 0 0 / 35%);
+  }
+
+  .ldl-settings-backdrop {
+    padding: 10px;
+  }
+
+  .ldl-settings > div:nth-child(2) > nav {
+    display: none;
+  }
+}
+
+.ldl-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: rgb(0 0 0 / 35%);
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ldl-sidebar-toggle,
+  .ldl-harness button,
+  .ldl-harness a,
+  .ldl-app button,
+  .ldl-app textarea,
+  .ldl-app .transition-colors,
+  .ldl-settings,
+  .ldl-settings button,
+  .ldl-settings .transition-colors {
+    transition: none;
+  }
+
+  .ldl-settings canvas {
+    transition: none !important;
+  }
+}

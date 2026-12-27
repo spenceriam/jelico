@@ -7,13 +7,19 @@ import { z } from 'zod'
 import { providerDb, conversationDb, messageDb, workspaceDb, artifactDb } from '../services/database'
 import { keychainService } from '../services/keychain'
 import { buildSystemPrompt, buildLeanSystemPrompt, type AgentMode, getCachedPrompt } from '../lib/modes'
-import { getEffectiveModeCapabilities, canSubAgentMutate, assertCapabilityMatrix } from '../lib/modeCapabilities'
+import { getEffectiveModeCapabilities, canSubAgentMutate, constrainSubAgentModeToCapabilities, assertCapabilityMatrix } from '../lib/modeCapabilities'
 import { searchFileContents } from '../lib/contentSearch'
+import { resolveContainedPath, resolveContainedWorkingDirectory, assertContainedGlobPattern, filterContainedPaths, isOutsidePath, NO_FOLLOW_WRITE_FLAG } from '../lib/toolPaths'
+import { verifyWriteFileExecution } from '../lib/writeVerification'
+// Script execution is intentionally unavailable: shell commands and file tools
+// use explicit, scoped approvals instead of a same-process JavaScript sandbox.
 import { buildMemoryContext, formatSoulForContext } from '../services/soul'
 import { listSkills } from '../services/skills'
 import {
   checkPermission,
   requestPermission,
+  getPermissionAction,
+  cancelPendingPermissions,
   classifyCommand,
   getAllowAllSession,
 } from '../services/permissionChecker'
@@ -36,6 +42,7 @@ import {
   getAgentLimit,
   increaseAgentLimit,
 } from '../services/subagents'
+import { listAgentProfiles } from '../services/agentProfiles'
 import { validateArtifact } from '../services/artifactValidator'
 import { extractPartialArtifactContent } from '../services/artifactUtils'
 import { normalizeToolSchemas, createToolCallRepair } from '../lib/tooling'
@@ -646,69 +653,6 @@ function resolveValidationRepairDirective(validation: TurnValidationResult): str
   return repairLines.join('\n')
 }
 
-async function verifyWriteFileExecution(
-  exec: ToolExecution,
-  workspacePath?: string,
-  conversationId?: string
-): Promise<{ ok: boolean; reason?: string; target?: string }> {
-  const pathArg = typeof exec.args.path === 'string' ? exec.args.path : null
-  const contentArg = typeof exec.args.content === 'string' ? exec.args.content : null
-
-  if (!pathArg || contentArg === null) {
-    return { ok: false, reason: 'write_file tool arguments missing path/content.' }
-  }
-
-  const pathModule = await import('path')
-  const fs = await import('fs/promises')
-
-  let resolvedPath: string
-  if (workspacePath) {
-    const normalizedInput = pathArg.replace(/\\/g, '/')
-    const candidatePath = pathModule.isAbsolute(normalizedInput)
-      ? pathModule.resolve(normalizedInput)
-      : pathModule.resolve(workspacePath, normalizedInput)
-    const relativePath = pathModule.relative(workspacePath, candidatePath)
-    const normalizedRelative = relativePath.replace(/\\/g, '/')
-    if (normalizedRelative.startsWith('..') || pathModule.isAbsolute(relativePath)) {
-      return { ok: false, reason: `write_file escaped workspace bounds for path "${pathArg}".` }
-    }
-    resolvedPath = candidatePath
-  } else if (conversationId) {
-    const sandboxDir = getConversationSandboxPath(conversationId)
-    let sanitizedPath = pathArg.replace(/^[a-zA-Z]:/, '')
-    sanitizedPath = sanitizedPath.replace(/^[/\\]+/, '')
-    sanitizedPath = sanitizedPath.replace(/\\/g, '/')
-    const candidatePath = pathModule.resolve(sandboxDir, sanitizedPath)
-    const relativePath = pathModule.relative(sandboxDir, candidatePath)
-    if (relativePath.startsWith('..') || pathModule.isAbsolute(relativePath)) {
-      return { ok: false, reason: `write_file escaped sandbox bounds for path "${pathArg}".` }
-    }
-    resolvedPath = candidatePath
-  } else {
-    const normalizedInput = pathArg.replace(/\\/g, '/')
-    resolvedPath = pathModule.isAbsolute(normalizedInput)
-      ? pathModule.resolve(normalizedInput)
-      : pathModule.resolve(process.cwd(), normalizedInput)
-  }
-
-  let savedContent: string
-  try {
-    savedContent = await fs.readFile(resolvedPath, 'utf-8')
-  } catch (error: any) {
-    return { ok: false, reason: `Unable to read back written file "${resolvedPath}": ${error?.message || error}` }
-  }
-
-  if (savedContent !== contentArg) {
-    return {
-      ok: false,
-      reason: `File content mismatch after write for "${resolvedPath}".`,
-      target: resolvedPath,
-    }
-  }
-
-  return { ok: true, target: resolvedPath }
-}
-
 async function validateTurnMutations(params: {
   assistantText: string
   executions: ToolExecution[]
@@ -749,7 +693,10 @@ async function validateTurnMutations(params: {
   }
 
   for (const exec of successfulWriteExecutions) {
-    const verification = await verifyWriteFileExecution(exec, params.workspacePath, params.conversationId)
+    const verification = await verifyWriteFileExecution(exec, {
+      workspacePath: params.workspacePath,
+      sandboxDir: !params.workspacePath && params.conversationId ? getConversationSandboxPath(params.conversationId) : undefined,
+    })
     if (!verification.ok) {
       issues.push({
         code: 'file_write_verification_failed',
@@ -1321,6 +1268,10 @@ function getBuiltInTools(
   })
   const canWrite = modeCapabilities.main.canWriteFiles
   const canExecute = modeCapabilities.main.canExecuteCommands
+  const getRuntimeMainCapabilities = () => getEffectiveModeCapabilities({
+    mode: getRuntimeMode(),
+    fullExecuteEnabled: streamContext.getRuntimeFullExecute?.() ?? getRuntimeMode() === 'execute',
+  }).main
   const shouldBypassPermissionsForMode = () => streamContext.getRuntimeFullExecute?.() === true || getRuntimeMode() === 'execute'
   // Web research is delegated through sub-agents in all modes.
   const canSpawnAgents = true
@@ -1940,8 +1891,10 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
           .optional()
           .describe('The mode for the agent (defaults to auto)'),
         siblingContext: z.string().optional().describe('Info about other agents working in parallel (e.g., "Agent B is researching API docs"). Helps agents understand the bigger picture.'),
+        profile: z.string().optional().describe('Name or ID of a configured agent profile (role). Its role prompt, mode and model are applied to this agent. Profiles are managed in Settings > Agents & Teams.'),
       }),
-      execute: async ({ name, task, mode: agentMode, siblingContext }) => {
+      execute: async ({ name, task, mode: agentMode, siblingContext, profile }, options) => {
+        const toolCallId = options.toolCallId
         // CRITICAL: Validate required parameters
         if (!task) {
           console.error('[AI] spawn_agent called without task')
@@ -1962,6 +1915,65 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
         // Auto-generate name if not provided
         const agentName = name || `Agent-${Date.now().toString(36).slice(-4)}`
 
+        // Resolve an optional agent profile (role) for this spawn
+        let effectiveMode = agentMode || 'auto'
+        let effectiveProviderId = streamContext.providerId
+        let effectiveModel = streamContext.model
+        let effectiveProfileId: string | undefined
+        let rolePrompt: string | undefined
+        if (profile) {
+          const allProfiles = listAgentProfiles()
+          const match =
+            allProfiles.find((p) => p.id === profile) ||
+            allProfiles.find((p) => p.name.toLowerCase() === profile.toLowerCase())
+          if (match?.enabled) {
+            effectiveProfileId = match.id
+            if (match.rolePrompt) rolePrompt = match.rolePrompt
+            if (!agentMode && match.mode) effectiveMode = match.mode
+            if (match.model) {
+              const slash = match.model.indexOf('/')
+              if (slash > 0) {
+                effectiveProviderId = match.model.slice(0, slash)
+                effectiveModel = match.model.slice(slash + 1)
+              } else {
+                effectiveModel = match.model
+              }
+            }
+          }
+        }
+
+        effectiveMode = constrainSubAgentModeToCapabilities(effectiveMode, getRuntimeMainCapabilities())
+
+        const permissionArgs = { mode: effectiveMode, name: agentName, task }
+        if (!activeStreams.has(streamContext.channelId)) {
+          return { success: false, error: 'Stream stopped by user' }
+        }
+        const permCheck = await checkPermission('spawn_agent', permissionArgs, streamContext.workspacePath, streamContext.conversationId)
+        if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !shouldBypassPermissionsForMode()) {
+          const result = await requestPermission({
+            toolName: 'spawn_agent',
+            channelId: streamContext.channelId,
+            toolCallId,
+            action: getPermissionAction('spawn_agent', permissionArgs),
+            description: `The AI wants to spawn a ${effectiveMode} sub-agent. Its write and command capabilities are limited to the parent conversation.`,
+            preview: task,
+            workspaceId: streamContext.workspacePath,
+            conversationId: streamContext.conversationId,
+          })
+          if (result.permission !== 'allow_once' && result.permission !== 'allow_always') {
+            return { success: false, error: 'Permission denied by user' }
+          }
+        } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+          return { success: false, error: `Permission denied: ${permCheck.reason}` }
+        }
+
+        if (!activeStreams.has(streamContext.channelId)) {
+          return { success: false, error: 'Stream stopped by user' }
+        }
+        if (constrainSubAgentModeToCapabilities(effectiveMode, getRuntimeMainCapabilities()) !== effectiveMode) {
+          return { success: false, error: 'The current mode no longer permits this sub-agent' }
+        }
+
         try {
           // Spawn the sub-agent using the service
           const agentId = await spawnSubAgent({
@@ -1969,11 +1981,14 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
             conversationId: streamContext.conversationId,  // Track which conversation spawned this agent
             name: agentName,
             task,
-            mode: agentMode || 'auto',
-            providerId: streamContext.providerId,
-            model: streamContext.model,
+            profileId: effectiveProfileId,
+            mode: effectiveMode,
+            providerId: effectiveProviderId,
+            model: effectiveModel,
             workspacePath: streamContext.workspacePath,
             siblingContext,
+            rolePrompt,
+            permissionBypass: shouldBypassPermissionsForMode,
           })
 
           // Get agent info including display name
@@ -1986,7 +2001,8 @@ CRITICAL: You MUST call wait_for_agent before finishing your response.`,
               name: agentName,
               displayName: agentStatus.displayName,  // Friendly name like "Maya: Creating Wordle"
               task,
-              mode: agentMode || 'auto',
+              profileId: effectiveProfileId,
+              mode: effectiveMode,
             })
           }
 
@@ -2329,7 +2345,41 @@ Then call wait_for_agent again to get the updated result.
         agent_id: z.string().describe('The ID of the agent to continue'),
         response: z.string().describe('Your response, clarification, or feedback for the agent'),
       }),
-      execute: async ({ agent_id, response }) => {
+      execute: async ({ agent_id, response }, options) => {
+        const agentStatus = getSubAgentStatus(agent_id)
+        const continuedMode = agentStatus.mode ?? 'explore'
+        if (constrainSubAgentModeToCapabilities(continuedMode, getRuntimeMainCapabilities()) !== continuedMode) {
+          return { success: false, error: 'This mutable agent cannot continue in the current read-only mode' }
+        }
+        const permissionArgs = { mode: continuedMode, name: agentStatus.displayName, task: response }
+        if (!activeStreams.has(streamContext.channelId)) {
+          return { success: false, error: 'Stream stopped by user' }
+        }
+        const permCheck = await checkPermission('spawn_agent', permissionArgs, streamContext.workspacePath, streamContext.conversationId)
+        if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !shouldBypassPermissionsForMode()) {
+          const approval = await requestPermission({
+            toolName: 'spawn_agent',
+            channelId: streamContext.channelId,
+            toolCallId: options.toolCallId,
+            action: getPermissionAction('spawn_agent', permissionArgs),
+            description: `The AI wants to continue a ${continuedMode} sub-agent with new instructions.`,
+            preview: response,
+            workspaceId: streamContext.workspacePath,
+            conversationId: streamContext.conversationId,
+          })
+          if (approval.permission !== 'allow_once' && approval.permission !== 'allow_always') {
+            return { success: false, error: 'Permission denied by user' }
+          }
+        } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+          return { success: false, error: `Permission denied: ${permCheck.reason}` }
+        }
+        if (!activeStreams.has(streamContext.channelId)) {
+          return { success: false, error: 'Stream stopped by user' }
+        }
+        if (constrainSubAgentModeToCapabilities(continuedMode, getRuntimeMainCapabilities()) !== continuedMode) {
+          return { success: false, error: 'The current mode no longer permits this agent to continue' }
+        }
+
         const result = await continueSubAgent(agent_id, response)
 
         if (!result.success) {
@@ -2995,15 +3045,8 @@ Notes:
 
     // Workspace mode: resolve relative paths against workspace
     if (streamContext.workspacePath) {
-      if (!pathModule.isAbsolute(trimmedInput)) {
-        return {
-          resolvedPath: pathModule.resolve(streamContext.workspacePath, trimmedInput),
-          inSandbox: false,
-        }
-      }
-
       return {
-        resolvedPath: pathModule.resolve(trimmedInput),
+        resolvedPath: await resolveContainedPath(streamContext.workspacePath, trimmedInput),
         inSandbox: false,
       }
     }
@@ -3022,13 +3065,13 @@ Notes:
     const resolvedPath = pathModule.resolve(sandboxDir, normalizedInput)
     const relativePath = pathModule.relative(sandboxDir, resolvedPath)
 
-    if (relativePath.startsWith('..') || pathModule.isAbsolute(relativePath)) {
+    if (isOutsidePath(sandboxDir, resolvedPath)) {
       throw new Error('Path must stay within sandbox when no workspace is selected.')
     }
 
     const sandboxRelativePath = relativePath.replace(/\\/g, '/') || '.'
     return {
-      resolvedPath,
+      resolvedPath: await resolveContainedPath(sandboxDir, resolvedPath),
       inSandbox: true,
       sandboxRelativePath,
     }
@@ -3102,8 +3145,10 @@ Notes:
     execute: async ({ directory, pattern }) => {
       try {
         const { glob } = await import('glob')
+        assertContainedGlobPattern(pattern)
         const resolved = await resolvePath(directory)
-        const files = await glob(pattern, { cwd: resolved.resolvedPath })
+        const globFiles = await glob(pattern, { cwd: resolved.resolvedPath, follow: false })
+        const files = await filterContainedPaths(resolved.resolvedPath, globFiles)
         return {
           success: true,
           files,
@@ -3141,6 +3186,9 @@ Notes:
       contextLines,
     }) => {
       try {
+        for (const globPattern of [...(includeGlobs ?? []), ...(excludeGlobs ?? [])]) {
+          assertContainedGlobPattern(globPattern)
+        }
         const resolved = await resolvePath(directory || '.')
         const results = await searchFileContents({
           rootDir: resolved.resolvedPath,
@@ -3412,7 +3460,8 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
         path: z.string().min(1).describe('The file path to write to (relative paths work best in sandbox mode)'),
         content: z.string().describe('The content to write'),
       }),
-      execute: async ({ path, content }) => {
+      execute: async ({ path, content }, options) => {
+        const toolCallId = options.toolCallId
         // CRITICAL: Validate required parameters
         if (!path || content === undefined || content === null) {
           const missing = []
@@ -3488,7 +3537,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
             const normalizedRelative = relativePath.replace(/\\/g, '/')
 
             // Block writes outside the workspace root
-            if (normalizedRelative.startsWith('..') || pathModule.isAbsolute(relativePath)) {
+            if (isOutsidePath(workspacePath, resolvedPath)) {
               console.error(`[AI] Workspace escape attempt blocked: ${path} -> ${resolvedPath}`)
               return {
                 success: false,
@@ -3514,7 +3563,7 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
             const relativePath = pathModule.relative(sandboxDir, resolvedPath)
 
             // 5. Security check: if relative path starts with .. or is absolute, it escaped
-            if (relativePath.startsWith('..') || pathModule.isAbsolute(relativePath)) {
+            if (isOutsidePath(sandboxDir, resolvedPath)) {
               console.error(`[AI] Sandbox escape attempt blocked: ${path} -> ${resolvedPath}`)
               return {
                 success: false,
@@ -3529,32 +3578,53 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
             console.log(`[AI] Sandbox mode: Writing to ${actualPath} (relative: ${sandboxRelativePath})`)
           }
 
-          if (!shouldBypassPermissionsForMode()) {
-            // Check permission before writing (use permission path for consistent "remember" behavior)
-            const permCheck = await checkPermission('write_file', { path: permissionPath, content }, streamContext.workspacePath)
-            if (!permCheck.allowed && permCheck.reason === 'needs_approval') {
-              // Request permission from user
-              const displayPath = permissionPath
-              const result = await requestPermission({
-                toolName: 'write_file',
-                action: `Write to: ${displayPath}`,
-                description: useSandbox
-                  ? `The AI wants to write ${content.length} characters to the sandbox.`
-                  : `The AI wants to write ${content.length} characters to this file.`,
-                preview: content.length > 500 ? content.slice(0, 500) + '\n...(truncated)' : content,
-                workspaceId: streamContext.workspacePath,
-              })
-              if (result.permission === 'deny') {
-                return { success: false, error: 'Permission denied by user' }
-              }
-            } else if (!permCheck.allowed) {
-              return { success: false, error: `Permission denied: ${permCheck.reason}` }
+          const containmentBase = workspacePath || (useSandbox ? getConversationSandboxPath(streamContext.conversationId!) : undefined)
+          if (containmentBase) {
+            actualPath = await resolveContainedPath(containmentBase, actualPath)
+          }
+
+          if (!getRuntimeMainCapabilities().canWriteFiles) {
+            return { success: false, error: 'File writes are disabled in the current mode' }
+          }
+
+          if (!activeStreams.has(streamContext.channelId)) {
+            return { success: false, error: 'Stream stopped by user' }
+          }
+          // Full Execute bypasses prompts only; deny and capability checks still run.
+          const permCheck = await checkPermission('write_file', { path: permissionPath, content }, streamContext.workspacePath, streamContext.conversationId)
+          if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !shouldBypassPermissionsForMode()) {
+            const result = await requestPermission({
+              toolName: 'write_file',
+              channelId: streamContext.channelId,
+              toolCallId,
+              action: getPermissionAction('write_file', { path: permissionPath, content }),
+              description: useSandbox
+                ? `The AI wants to write ${content.length} characters to the sandbox.`
+                : `The AI wants to write ${content.length} characters to this file.`,
+              preview: content,
+              workspaceId: streamContext.workspacePath,
+              conversationId: streamContext.conversationId,
+            })
+            if (result.permission !== 'allow_once' && result.permission !== 'allow_always') {
+              return { success: false, error: 'Permission denied by user' }
             }
+          } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+            return { success: false, error: `Permission denied: ${permCheck.reason}` }
+          }
+
+          if (!activeStreams.has(streamContext.channelId)) {
+            return { success: false, error: 'Stream stopped by user' }
+          }
+          if (!getRuntimeMainCapabilities().canWriteFiles) {
+            return { success: false, error: 'File writes were disabled while awaiting approval' }
+          }
+          if (containmentBase) {
+            actualPath = await resolveContainedPath(containmentBase, actualPath)
           }
 
           // Ensure directory exists
           await fs.mkdir(pathModule.dirname(actualPath), { recursive: true })
-          await fs.writeFile(actualPath, content, 'utf-8')
+          await fs.writeFile(actualPath, content, { encoding: 'utf-8', flag: NO_FOLLOW_WRITE_FLAG })
 
           if (useSandbox) {
             return {
@@ -3580,7 +3650,8 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
         command: z.string().describe('The command to execute'),
         cwd: z.string().optional().describe('Working directory for the command'),
       }),
-      execute: async ({ command, cwd }) => {
+      execute: async ({ command, cwd }, options) => {
+        const toolCallId = options.toolCallId
         // CRITICAL: Validate required parameters
         if (!command) {
           console.error('[AI] execute_command called without command')
@@ -3590,43 +3661,58 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
           }
         }
         try {
-          if (!shouldBypassPermissionsForMode()) {
-            // Check permission - classifies command as safe/destructive/unknown
-            const permCheck = await checkPermission('execute_command', { command }, streamContext.workspacePath)
-
-            if (!permCheck.allowed && permCheck.reason === 'needs_approval') {
-              // Request permission from user for non-safe commands
-              const cmdClassification = classifyCommand(command)
-              const shortCmd = command.length > 50 ? command.slice(0, 50) + '...' : command
-              const result = await requestPermission({
-                toolName: 'execute_command',
-                action: `Run: ${shortCmd}`,
-                description: cmdClassification === 'destructive'
-                  ? '⚠️ This command may make destructive changes to your system.'
-                  : 'The AI wants to run this command.',
-                preview: command,
-                workspaceId: streamContext.workspacePath,
-              })
-              if (result.permission === 'deny') {
-                return { success: false, error: 'Permission denied by user' }
-              }
-            } else if (!permCheck.allowed) {
-              return { success: false, error: `Permission denied: ${permCheck.reason}` }
-            }
+          if (!getRuntimeMainCapabilities().canExecuteCommands) {
+            return { success: false, error: 'Command execution is disabled in the current mode' }
           }
+          const baseDirectory = streamContext.workspacePath
+            || (streamContext.conversationId ? getConversationSandboxPath(streamContext.conversationId) : undefined)
+            || process.env.HOME
+            || process.cwd()
+          const workingDir = await resolveContainedWorkingDirectory(cwd, baseDirectory)
+          const permissionArgs = { command, cwd: workingDir }
+
+          if (!activeStreams.has(streamContext.channelId)) {
+            return { success: false, error: 'Stream stopped by user' }
+          }
+          const permCheck = await checkPermission('execute_command', permissionArgs, streamContext.workspacePath, streamContext.conversationId)
+          if (!permCheck.allowed && permCheck.reason === 'needs_approval' && !shouldBypassPermissionsForMode()) {
+            const cmdClassification = classifyCommand(command)
+            const result = await requestPermission({
+              toolName: 'execute_command',
+              channelId: streamContext.channelId,
+              toolCallId,
+              action: getPermissionAction('execute_command', permissionArgs),
+              description: `${cmdClassification === 'destructive'
+                ? '⚠️ This command may make destructive changes to your system.'
+                : 'The AI wants to run this command.'} Working directory: ${workingDir}`,
+              preview: `${command}\n\nWorking directory: ${workingDir}`,
+              workspaceId: streamContext.workspacePath,
+              conversationId: streamContext.conversationId,
+            })
+            if (result.permission !== 'allow_once' && result.permission !== 'allow_always') {
+              return { success: false, error: 'Permission denied by user' }
+            }
+          } else if (!permCheck.allowed && permCheck.reason !== 'needs_approval') {
+            return { success: false, error: `Permission denied: ${permCheck.reason}` }
+          }
+
+          if (!activeStreams.has(streamContext.channelId)) {
+            return { success: false, error: 'Stream stopped by user' }
+          }
+          if (!getRuntimeMainCapabilities().canExecuteCommands) {
+            return { success: false, error: 'Command execution was disabled while awaiting approval' }
+          }
+          const executionWorkingDir = await resolveContainedWorkingDirectory(workingDir, baseDirectory)
 
           const { exec } = await import('child_process')
           const { promisify } = await import('util')
           const execAsync = promisify(exec)
 
-          // Use workspace path or fallback to home directory (not process.cwd() which may be app directory)
-          const workingDir = cwd || streamContext.workspacePath || process.env.HOME || process.cwd()
-
           console.log('[Tool:execute_command] Running:', command)
-          console.log('[Tool:execute_command] CWD:', workingDir)
+          console.log('[Tool:execute_command] CWD:', executionWorkingDir)
 
           const result = await execAsync(command, {
-            cwd: workingDir,
+            cwd: executionWorkingDir,
             timeout: 60000, // 1 minute timeout
             maxBuffer: 10 * 1024 * 1024, // 10MB buffer
             shell: process.platform === 'win32' ? 'cmd.exe' : '/bin/bash',
@@ -3663,105 +3749,6 @@ Note: If recommended option, list it first with "(Recommended)" suffix.`,
       },
     })
   }
-
-  // Execute script tool - sandboxed Node.js execution for tool orchestration
-  tools.execute_script = tool({
-    description: `Execute a Node.js script in a sandboxed environment. The script can orchestrate multiple tool calls locally and return processed results. Useful for filtering data before sending to LLM. Script has access to: read_file, write_file, list_directory (sandbox only). Max execution time: 10 seconds. Max output size: 100KB.`,
-    parameters: z.object({
-      script: z.string().describe('The Node.js script to execute (ES module format)'),
-      timeout: z.number().optional().describe('Execution timeout in milliseconds (default: 10000, max: 30000)'),
-    }),
-    execute: async ({ script, timeout = 10000 }) => {
-      // Validate script parameter
-      if (!script) {
-        return {
-          success: false,
-          error: 'Missing required parameter: script. You MUST provide a script to execute.',
-        }
-      }
-
-      // Enforce timeout limits
-      const execTimeout = Math.min(timeout, 30000) // Max 30 seconds
-
-      try {
-        // Get sandbox path for this conversation
-        const sandboxPath = streamContext.conversationId
-          ? getSandboxPath(streamContext.conversationId)
-          : streamContext.workspacePath
-
-        // Check permission
-        if (!shouldBypassPermissionsForMode()) {
-          const result = await requestPermission({
-            toolName: 'execute_script',
-            action: 'Execute Node.js script in sandbox',
-            description: 'The AI wants to run a Node.js script in the sandbox to orchestrate tools locally.',
-            preview: script.slice(0, 200) + (script.length > 200 ? '...' : ''),
-            workspaceId: streamContext.workspacePath,
-          })
-          if (result.permission === 'deny') {
-            return { success: false, error: 'Permission denied by user' }
-          }
-        }
-
-        // Write script to temp file in sandbox
-        const { path: tempPath } = await writeSandboxFile(
-          streamContext.conversationId!,
-          `.temp-script-${Date.now()}.mjs`,
-          script
-        )
-
-        console.log('[Tool:execute_script] Running script:', tempPath)
-        console.log('[Tool:execute_script] Sandbox:', sandboxPath)
-
-        // Execute script with vm module for isolation
-        const { exec } = await import('child_process')
-        const { promisify } = await import('util')
-        const execAsync = promisify(exec)
-
-        const result = await execAsync(`node "${tempPath}"`, {
-          cwd: sandboxPath,
-          timeout: execTimeout,
-          maxBuffer: 100 * 1024, // 100KB output limit
-          env: {
-            PATH: process.env.PATH,
-            NODE_ENV: 'sandbox',
-          },
-        })
-
-        // Clean up temp script
-        try {
-          const fs = await import('fs/promises')
-          await fs.unlink(tempPath)
-        } catch (cleanupError) {
-          console.warn('[Tool:execute_script] Failed to cleanup temp file:', cleanupError)
-        }
-
-        console.log('[Tool:execute_script] Success, stdout length:', result.stdout?.length || 0)
-
-        return {
-          success: true,
-          stdout: result.stdout,
-          stderr: result.stderr,
-          result: result.stdout, // Primary output for LLM
-        }
-      } catch (error: any) {
-        console.error('[Tool:execute_script] Error:', {
-          message: error.message,
-          killed: error.killed,
-          stdout: error.stdout?.slice(0, 200),
-          stderr: error.stderr?.slice(0, 200),
-        })
-
-        return {
-          success: false,
-          error: error.message,
-          killed: error.killed,
-          stdout: error.stdout || '',
-          stderr: error.stderr || '',
-        }
-      }
-    },
-  })
 
   return normalizeToolSchemas(tools)
 }
@@ -4046,12 +4033,27 @@ If you find yourself frequently hitting limits, suggest breaking the task into m
 
       // Artifact sender function
       const sendArtifact = (artifact: any) => {
-        event.sender.send(`ai:artifact:${channelId}`, artifact)
+        event.sender.send(`ai:artifact:${channelId}`, {
+          ...artifact,
+          workspaceMutable: getEffectiveModeCapabilities({
+            mode: streamRuntimeModes.get(channelId) ?? mode,
+            fullExecuteEnabled: streamRuntimeFullExecute.get(channelId) === true,
+          }).main.canWriteFiles,
+        })
       }
 
       // Update artifact function
       const sendUpdateArtifact = (update: { id: string; updates: any }) => {
-        event.sender.send(`ai:updateArtifact:${channelId}`, update)
+        event.sender.send(`ai:updateArtifact:${channelId}`, {
+          ...update,
+          updates: {
+            ...update.updates,
+            workspaceMutable: getEffectiveModeCapabilities({
+              mode: streamRuntimeModes.get(channelId) ?? mode,
+              fullExecuteEnabled: streamRuntimeFullExecute.get(channelId) === true,
+            }).main.canWriteFiles,
+          },
+        })
       }
 
       // Spawn agent function
@@ -5155,12 +5157,21 @@ If you find yourself frequently hitting limits, suggest breaking the task into m
     if (!mode || typeof mode !== 'string') return
     if (!activeStreams.has(channelId)) return
     streamRuntimeModes.set(channelId, mode === 'execute' ? 'auto' : mode)
+    if (!streamRuntimeFullExecute.get(channelId) && (mode === 'plan' || mode === 'explore' || mode === 'security-review')) {
+      cancelAgentsForStream(channelId)
+      cancelPendingPermissions(channelId)
+    }
   })
 
   ipcMain.on('ai:updateStreamExecutionPolicy', (_, channelId: string, fullExecuteEnabled: boolean) => {
     if (!channelId || typeof channelId !== 'string') return
     if (!activeStreams.has(channelId)) return
     streamRuntimeFullExecute.set(channelId, fullExecuteEnabled === true)
+    const currentMode = streamRuntimeModes.get(channelId) ?? 'auto'
+    if (!fullExecuteEnabled && (currentMode === 'plan' || currentMode === 'explore' || currentMode === 'security-review')) {
+      cancelAgentsForStream(channelId)
+      cancelPendingPermissions(channelId)
+    }
   })
 
   // Stop streaming
@@ -5174,6 +5185,7 @@ If you find yourself frequently hitting limits, suggest breaking the task into m
     }
     streamRuntimeModes.delete(channelId)
     streamRuntimeFullExecute.delete(channelId)
+    cancelPendingPermissions(channelId)
 
     // Cancel running sub-agents immediately when user stops
     const cancelled = cancelAgentsForStream(channelId)

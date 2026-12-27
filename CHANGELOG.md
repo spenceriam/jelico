@@ -1,3 +1,30 @@
+## [0.41.0] - 2026-12-27
+
+### Highlights
+- Chat activity is easier to scan with grouped tool actions, real thinking traces when providers supply them, and permission requests directly in the conversation.
+- Files and attachments now open in a suitable editor or preview surface instead of relying on separate type-specific handling.
+- Reusable agent profiles, a new Interface Polish skill, and selective Libraries.dev components make agent work clearer without changing Jelico's current interface structure.
+
+### New
+- **Thread Activity Cards** — Tool calls, reasoning, plans, context, diffs, and approvals now share a consistent visual language, with compact tool chips and inline approval actions that keep work in context.
+- **Document Routing** — A shared file-type system sends opened files to the right editor, preview, image, diagram, or folder-reveal action.
+- **Agent Profiles and Teams** — You can save agent roles and team configurations, and Jelico applies each profile's role instructions, mode, and model when spawning a sub-agent.
+- **Interface Polish Skill** — Jelico now has built-in guidance for designing and reviewing product interfaces and HTML artifacts, with checklists for truthful state, accessibility, responsive layout, restrained motion, and real-browser validation.
+- **Libraries.dev Activity and Agent Components** — Thinking Orbs replace generic chat, tool, sub-agent, and compaction loaders, pending approvals get a restrained temporary border pulse, and specialist profiles receive stable bot avatars while Jelico's branded assistant identity stays unchanged.
+
+### Changed
+- **Design References** — The agent-platform plan and committed HTML mockups now document the thread, document, and team foundations alongside the research behind the new interface guidance.
+- **Skill Relevance** — Common words such as “in” no longer count as meaningful intent signals, keeping interface guidance out of unrelated requests such as API schema design or HTML parser development.
+- **9pt Default Typography** — New app and chat settings now start at 9pt, while existing font preferences remain untouched and the current-UI mockup uses the same scale.
+- **Current-UI Mockup Catalog** — The interactive mockup now opens on Jelico's actual conversation shell, with older visual experiments clearly labeled as archives and a renderer-only command for browser review.
+- **Calmer Thread Controls** — Activity labels no longer compete with shimmer effects, disclosures use flat stroke icons and keyboard-operable controls, and reduced-motion behavior is more consistent.
+- **Calm Density Redesign** — Smaller branded avatars, tighter message spacing, open tool and thinking rows, quieter header selectors, a slimmer sidebar brand area, and a 400px default Canvas reduce the early interface's chunky feel while preserving Jelico's identity and behavior.
+- **Integrated Composer** — The separate mode rail is gone, behavior mode now lives in the composer footer, and the shorter input uses a neutral border until focus instead of always demanding attention.
+- **Compact Approvals** — Pending requests default to Deny, More scopes, and Allow once, with session and project scopes available on demand inside a narrower card.
+
+### Fixed
+- **Theme and Narrow-Layout Readability** — Thinking blocks now remain readable in light mode, and approval buttons wrap intact instead of breaking their labels when Canvas leaves a narrow conversation column.
+
 ## [0.39.2] - 2026-05-11
 
 ### Highlights

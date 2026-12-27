@@ -53,7 +53,7 @@ export const MODE_CAPABILITY_MATRIX: Record<AgentMode, ModeCapabilities> = {
 }
 
 export function getModeCapabilities(mode: AgentMode): ModeCapabilities {
-  return MODE_CAPABILITY_MATRIX[mode] || MODE_CAPABILITY_MATRIX.auto
+  return MODE_CAPABILITY_MATRIX[mode] || MODE_CAPABILITY_MATRIX.explore
 }
 
 export function getEffectiveModeCapabilities(policy: AgentMode | ExecutionPolicy): ModeCapabilities {
@@ -72,6 +72,13 @@ export function getEffectiveModeCapabilities(policy: AgentMode | ExecutionPolicy
 export function canSubAgentMutate(mode: AgentMode): boolean {
   const caps = getEffectiveModeCapabilities(mode).subAgent
   return caps.canWriteFiles || caps.canExecuteCommands
+}
+
+export function constrainSubAgentModeToCapabilities(mode: AgentMode, parent: ToolMutationPolicy): AgentMode {
+  const child = getEffectiveModeCapabilities(mode).subAgent
+  const exceedsParent = (child.canWriteFiles && !parent.canWriteFiles)
+    || (child.canExecuteCommands && !parent.canExecuteCommands)
+  return exceedsParent ? 'explore' : mode
 }
 
 export function assertCapabilityMatrix(): void {

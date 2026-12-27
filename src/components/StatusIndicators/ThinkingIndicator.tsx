@@ -1,6 +1,5 @@
 import { Bot } from 'lucide-react'
-import { ShimmerText } from './ShimmerText'
-import { BrailleLoader } from './BrailleLoader'
+import { ActivityOrb, activityStateForTool } from './ActivityOrb'
 
 interface ThinkingIndicatorProps {
   message?: string
@@ -8,7 +7,7 @@ interface ThinkingIndicatorProps {
 }
 
 /**
- * Thinking indicator with braille spinner and shimmer text
+ * Thinking indicator with a single orb and stable status text
  */
 export function ThinkingIndicator({ message = 'Thinking', className = '' }: ThinkingIndicatorProps) {
   return (
@@ -20,13 +19,12 @@ export function ThinkingIndicator({ message = 'Thinking', className = '' }: Thin
 
       {/* Content area */}
       <div className="flex items-center gap-2 py-2">
-        {/* Braille spinner */}
-        <BrailleLoader className="text-accent" />
+        <ActivityOrb state="breathing" />
 
-        {/* Shimmer text */}
-        <ShimmerText className="text-sm text-text-muted">
+        {/* Stable status text */}
+        <span className="text-sm text-text-muted">
           {message}
-        </ShimmerText>
+        </span>
       </div>
     </div>
   )
@@ -43,11 +41,11 @@ interface CompactIndicatorProps {
 export function CompactThinkingIndicator({ message, className = '' }: CompactIndicatorProps) {
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <BrailleLoader className="text-accent text-sm" />
+      <ActivityOrb state="breathing" />
       {message && (
-        <ShimmerText className="text-xs text-text-muted">
+        <span className="text-xs text-text-muted">
           {message}
-        </ShimmerText>
+        </span>
       )}
     </div>
   )
@@ -83,10 +81,10 @@ export function ToolProgressIndicator({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <BrailleLoader className="text-accent text-sm" />
-      <ShimmerText className="text-xs">
+      <ActivityOrb state={activityStateForTool(toolName)} />
+      <span className="text-xs">
         {statusMessages[status]}{toolName && `: ${toolName}`}
-      </ShimmerText>
+      </span>
     </div>
   )
 }

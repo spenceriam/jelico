@@ -4,6 +4,7 @@ import {
   MODE_CAPABILITY_MATRIX,
   assertCapabilityMatrix,
   canSubAgentMutate,
+  constrainSubAgentModeToCapabilities,
   getModeCapabilities,
 } from './modeCapabilities'
 
@@ -30,8 +31,17 @@ test('sub-agent mutation permissions match capability matrix policy', () => {
   }
 })
 
-test('unknown modes fall back to auto capabilities', () => {
+test('sub-agent modes cannot exceed parent mutation capabilities', () => {
+  const readOnlyParent = getModeCapabilities('plan').main
+  const mutableParent = getModeCapabilities('auto').main
+  assert.equal(constrainSubAgentModeToCapabilities('auto', readOnlyParent), 'explore')
+  assert.equal(constrainSubAgentModeToCapabilities('execute', readOnlyParent), 'explore')
+  assert.equal(constrainSubAgentModeToCapabilities('explore', readOnlyParent), 'explore')
+  assert.equal(constrainSubAgentModeToCapabilities('auto', mutableParent), 'auto')
+})
+
+test('unknown modes fail closed to explore capabilities', () => {
   const fallback = getModeCapabilities('unexpected-mode' as any)
-  const autoCaps = getModeCapabilities('auto')
-  assert.deepEqual(fallback, autoCaps)
+  const exploreCaps = getModeCapabilities('explore')
+  assert.deepEqual(fallback, exploreCaps)
 })

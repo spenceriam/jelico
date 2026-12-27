@@ -138,8 +138,10 @@ export function registerConversationHandlers() {
     // Transfer artifact files
     const result = artifactDb.transferToWorkspace(id, workspacePath)
 
-    // Update conversation workspace_id
-    conversationDb.updateWorkspaceId(id, workspaceId)
+    // Commit the workspace move only after every artifact transfers successfully.
+    if (result.failed === 0) {
+      conversationDb.updateWorkspaceId(id, workspaceId)
+    }
 
     const conversation = conversationDb.get(id)
     return {

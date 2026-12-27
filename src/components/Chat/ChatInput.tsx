@@ -6,6 +6,7 @@ import { useProviderStore } from '../../stores/providers'
 import { useContextStore } from '../../stores/context'
 import { getQueuePanelConversationKey, getQueuedMessagePreview } from '../../lib/chatQueuePanel'
 import { ReasoningSelector } from '../Model/ReasoningSelector'
+// Mode selection stays on the original rail above the composer.
 // Speech-to-text disabled - WASM crashes on Windows ARM64
 // import { speechClient } from '../../lib/speechClient'
 
@@ -311,7 +312,7 @@ export function ChatInput({
 
     textarea.style.height = 'auto'
     // Keep welcome/new-chat composer roomy, but use a shorter default height in active chat.
-    const minHeight = centered ? 92 : 64
+    const minHeight = centered ? 76 : 56
     const maxHeight = centered ? 240 : 192
     if (!content) {
       textarea.style.height = `${minHeight}px`
@@ -1058,16 +1059,20 @@ export function ChatInput({
       {/* Main input container */}
       <div
         className={`flex flex-col bg-bg-elevated border transition-colors ${
-          centered ? 'rounded-xl' : isQueueDocked ? 'rounded-t-none rounded-b-none' : 'rounded-t-xl rounded-b-none'
+          centered || !isQueueDocked ? 'rounded-xl' : 'rounded-t-none rounded-b-none'
         } ${
           isDragging
             ? 'border-accent border-dashed bg-accent/5'
-            : 'border-accent hover:border-accent-bright focus-within:border-accent-bright'
+            : 'border-border hover:border-border-strong focus-within:border-accent'
         }`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={focusTextarea} // Click anywhere to focus
+        onClick={(event) => {
+          const target = event.target as HTMLElement
+          if (target.closest('button,a,input,textarea,select,[role="button"]')) return
+          focusTextarea()
+        }}
       >
         {/* Text area */}
         <div className="px-3 pt-3 pb-2">
@@ -1088,18 +1093,15 @@ export function ChatInput({
             }
             autoFocus
             rows={2}
-            className={`block w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none resize-none focus:outline-none focus:ring-0 border-none leading-6 px-1 pt-1 pb-4 scroll-pt-2 scroll-pb-4 overflow-y-auto select-text ${
-              centered ? 'min-h-[92px] max-h-[240px]' : 'min-h-[64px] max-h-[192px]'
+            className={`block w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted outline-none resize-none focus:outline-none focus:ring-0 border-none leading-6 px-1 pt-1 pb-1 scroll-pt-2 scroll-pb-4 overflow-y-auto select-text ${
+              centered ? 'min-h-[76px] max-h-[240px]' : 'min-h-[56px] max-h-[192px]'
             }`}
           />
         </div>
 
-        {/* Divider */}
-        <div className="mx-3 border-t border-border-subtle" />
-
-        {/* Bottom controls + guidance row */}
-        <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-[0.75em] py-[0.6em]">
-          <div className="flex items-center justify-start">
+        {/* Bottom controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-[0.75em] py-[0.6em]">
+          <div className="flex items-center justify-start gap-1">
             <button
               onClick={openFilePicker}
               className="p-[0.45em] text-text-muted hover:text-text-secondary transition-colors rounded-lg hover:bg-bg-hover"
@@ -1109,16 +1111,10 @@ export function ChatInput({
             </button>
           </div>
 
-          <div
-            className="min-w-0 text-center text-[13px] text-text-primary whitespace-nowrap overflow-hidden text-ellipsis px-1 sm:px-2"
-          >
-            <span>Enter to submit · Shift+Enter for new line</span>
-            <span className="mx-2 text-text-muted">|</span>
-            <span>{modKey}+K for commands</span>
-          </div>
+          <span className="sr-only">Enter to submit. Shift+Enter for a new line. {modKey}+K for commands.</span>
 
           {/* Right side - Send button */}
-          <div className="flex min-w-max items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <ReasoningSelector compact menuDirection="up" menuAlign="right" variant="composer" />
 
             <button
@@ -1127,12 +1123,13 @@ export function ChatInput({
                 event.stopPropagation()
                 setFullExecuteEnabled(!fullExecuteEnabled)
               }}
-              className={`inline-flex h-[2.2em] items-center gap-1.5 rounded-full border px-3 text-[0.76rem] font-medium transition-colors ${
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors ${
                 fullExecuteEnabled
-                  ? 'border-warning/70 bg-warning/15 text-warning'
-                  : 'border-border-subtle bg-bg-surface text-text-muted hover:border-border-strong hover:text-text-secondary'
+                  ? 'border-warning bg-bg-hover text-text-primary'
+                  : 'border-transparent bg-transparent text-text-muted hover:bg-bg-hover hover:text-text-secondary'
               }`}
               title={fullExecuteEnabled ? 'Full Execute is enabled' : 'Enable Full Execute'}
+              aria-pressed={fullExecuteEnabled}
             >
               <ShieldAlert className="h-[1em] w-[1em]" />
               <span>Full Execute</span>

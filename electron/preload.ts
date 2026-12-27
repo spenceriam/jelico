@@ -90,8 +90,10 @@ contextBridge.exposeInMainWorld('jelico', {
     // File-based artifact operations
     getFilePath: (id: string) => ipcRenderer.invoke('artifacts:getFilePath', id),
     reveal: (id: string) => ipcRenderer.invoke('artifacts:reveal', id),
+    revealPath: (filePath: string) => ipcRenderer.invoke('artifacts:revealPath', filePath),
     download: (id: string) => ipcRenderer.invoke('artifacts:download', id),
     getBasePath: () => ipcRenderer.invoke('artifacts:getBasePath'),
+    openPreview: (html: string) => ipcRenderer.invoke('artifacts:openPreview', html),
   },
   sandbox: {
     getPath: () => ipcRenderer.invoke('sandbox:getPath'),
@@ -137,6 +139,20 @@ contextBridge.exposeInMainWorld('jelico', {
     delete: (id: string) => ipcRenderer.invoke('skills:delete', id),
     importLegacy: (skills: any[]) => ipcRenderer.invoke('skills:importLegacy', skills),
   },
+  agentProfiles: {
+    list: () => ipcRenderer.invoke('agentProfiles:list'),
+    get: (id: string) => ipcRenderer.invoke('agentProfiles:get', id),
+    create: (input: any) => ipcRenderer.invoke('agentProfiles:create', input),
+    update: (id: string, updates: any) => ipcRenderer.invoke('agentProfiles:update', id, updates),
+    delete: (id: string) => ipcRenderer.invoke('agentProfiles:delete', id),
+  },
+  agentTeams: {
+    list: () => ipcRenderer.invoke('agentTeams:list'),
+    get: (id: string) => ipcRenderer.invoke('agentTeams:get', id),
+    create: (input: any) => ipcRenderer.invoke('agentTeams:create', input),
+    update: (id: string, updates: any) => ipcRenderer.invoke('agentTeams:update', id, updates),
+    delete: (id: string) => ipcRenderer.invoke('agentTeams:delete', id),
+  },
   permissions: {
     list: (workspaceId?: string) => ipcRenderer.invoke('permissions:list', workspaceId),
     get: (id: string) => ipcRenderer.invoke('permissions:get', id),
@@ -156,6 +172,8 @@ contextBridge.exposeInMainWorld('jelico', {
       toolName: string
       action: string
       workspaceId?: string
+      conversationId?: string
+      scope?: 'once' | 'session' | 'conversation' | 'workspace'
     }) => ipcRenderer.invoke('permission:respond', data),
     getPendingRequests: () => ipcRenderer.invoke('permission:getPending'),
     getAllowAll: () => ipcRenderer.invoke('permission:getAllowAll'),
@@ -166,14 +184,21 @@ contextBridge.exposeInMainWorld('jelico', {
     onPermissionRequest: (callback: (request: {
       requestId: string
       toolName: string
+      toolCallId?: string
       action: string
       description: string
       preview?: string
       workspaceId?: string
+      conversationId?: string
     }) => void) => {
       const handler = (_: any, request: any) => callback(request)
       ipcRenderer.on('permission:request', handler)
       return () => ipcRenderer.removeListener('permission:request', handler)
+    },
+    onPermissionCancel: (callback: (data: { requestId: string }) => void) => {
+      const handler = (_: any, data: { requestId: string }) => callback(data)
+      ipcRenderer.on('permission:cancel', handler)
+      return () => ipcRenderer.removeListener('permission:cancel', handler)
     },
   },
   soul: {
