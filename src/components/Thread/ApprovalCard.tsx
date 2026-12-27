@@ -1,7 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { BorderBeam } from 'border-beam'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShieldAlert, AlertTriangle, ChevronDown } from 'lucide-react'
-import { useThemeStore } from '../../stores/theme'
 import { CardShell } from './CardShell'
 
 export type ApprovalState = 'pending' | 'approved' | 'denied' | 'expired'
@@ -11,13 +9,16 @@ export interface ApprovalCardProps {
   /** Main-process `action` string, e.g. "Run: npm run build" or "Write to: src/App.tsx". */
   action: string
   description?: string
-  /** Already sent by the main process but never rendered today. */
+  /** Optional detail sent by the main process and shown inside the command well. */
   preview?: string
   state?: ApprovalState
   onAllowOnce?: () => void
   onAllowSession?: () => void
+  canAllowSession?: boolean
   onAllowProject?: () => void
+  canAllowProject?: boolean
   onDeny?: () => void
+  disabled?: boolean
   icon?: ReactNode
 }
 
@@ -41,10 +42,7 @@ function cleanWarning(description?: string): string | null {
   return /destructive|delete|remove|overwrite/i.test(stripped) ? stripped : null
 }
 
-/**
- * Inline human-in-the-loop approval, fed by the existing permission:request payload.
- * The modal PermissionDialog stays as the fallback for requests with no conversation.
- */
+/** Compact inline approval. The modal PermissionDialog remains the fallback. */
 export function ApprovalCard({
   toolName,
   action,
@@ -53,68 +51,80 @@ export function ApprovalCard({
   state = 'pending',
   onAllowOnce,
   onAllowSession,
+  canAllowSession = true,
   onAllowProject,
+  canAllowProject = true,
   onDeny,
+  disabled = false,
   icon,
 }: ApprovalCardProps) {
   const badge = STATE_BADGES[state]
   const warning = cleanWarning(description)
+  const showScopeControl = canAllowSession || canAllowProject
   const [scopeOpen, setScopeOpen] = useState(false)
-  const { effectiveMode } = useThemeStore()
+  const statusRef = useRef<HTMLSpanElement>(null)
+  const previousState = useRef(state)
 
   useEffect(() => {
     setScopeOpen(false)
   }, [state, toolName, action])
 
+  useEffect(() => {
+    if (previousState.current === 'pending' && state !== 'pending') {
+      statusRef.current?.focus()
+    }
+    previousState.current = state
+  }, [state])
+
   return (
-    <BorderBeam
-      size="pulse-inner"
-      colorVariant="mono"
-      active={state === 'pending'}
-      strength={0.65}
-      theme={effectiveMode}
-      className="tc-approval-beam"
-    >
+    <div className="tc-approval-frame">
       <CardShell
         icon={icon ?? <ShieldAlert size={14} strokeWidth={1.7} aria-hidden="true" />}
         title={TOOL_TITLES[toolName] ?? 'Approve action?'}
-        badge={<span className="tc-approval-badge">{badge}</span>}
-        tone={state === 'pending' ? 'warning' : state === 'denied' ? 'error' : state === 'approved' ? 'success' : 'default'}
+        badge={
+          <span ref={statusRef} className="tc-approval-badge" role="status" aria-live="polite" tabIndex={-1}>
+            {badge}
+          </span>
+        }
+        tone={state === 'denied' ? 'error' : state === 'approved' ? 'success' : 'default'}
         actions={
           state === 'pending' ? (
             <>
-              <button type="button" className="tc-btn tc-btn-ghost" onClick={onDeny}>Deny</button>
-              <button
-                type="button"
-                className="tc-btn"
-                onClick={() => setScopeOpen((value) => !value)}
-                aria-expanded={scopeOpen}
-              >
-                {scopeOpen ? 'Fewer scopes' : 'More scopes'}
-                <ChevronDown size={11} className={scopeOpen ? 'rotate-180' : undefined} aria-hidden="true" />
-              </button>
-              <button type="button" className="tc-btn tc-btn-accent" onClick={onAllowOnce}>Allow once</button>
+              <button type="button" className="tc-btn tc-btn-ghost" onClick={onDeny} disabled={disabled}>Deny</button>
+              {showScopeControl && (
+                <button
+                  type="button"
+                  className="tc-btn"
+                  onClick={() => setScopeOpen((value) => !value)}
+                  aria-expanded={scopeOpen}
+                  disabled={disabled}
+                >
+                  {scopeOpen ? 'Fewer scopes' : 'More scopes'}
+                  <ChevronDown size={11} className={scopeOpen ? 'rotate-180' : undefined} aria-hidden="true" />
+                </button>
+              )}
               {scopeOpen && (
                 <>
-                  <button type="button" className="tc-btn" onClick={onAllowSession}>Allow in session</button>
-                  <button type="button" className="tc-btn" onClick={onAllowProject}>Allow in project</button>
+                  {canAllowSession && <button type="button" className="tc-btn" onClick={onAllowSession} disabled={disabled}>Allow in session</button>}
+                  {canAllowProject && <button type="button" className="tc-btn" onClick={onAllowProject} disabled={disabled}>Allow in project</button>}
                 </>
               )}
+              <button type="button" className="tc-btn tc-btn-accent" onClick={onAllowOnce} disabled={disabled}>Allow once</button>
             </>
           ) : undefined
         }
       >
-        <div className="tc-approval-target tc-mono">{action}</div>
+        <div className="tc-approval-target">
+          <div className="tc-mono">{action}</div>
+          {preview && <pre className="tc-preview-inline">{preview}</pre>}
+        </div>
         {warning && (
           <div className="tc-warning">
             <AlertTriangle size={12} strokeWidth={1.7} aria-hidden="true" />
             <span>{warning}</span>
           </div>
         )}
-        {preview && (
-          <pre className="tc-preview">{preview}</pre>
-        )}
       </CardShell>
-    </BorderBeam>
+    </div>
   )
 }

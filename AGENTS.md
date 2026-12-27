@@ -293,7 +293,7 @@ electron/prompts/
 - **BackupSettings**: Export/import data, clear all data
 
 ### Mode & Workspace
-- **ModeSelector**: Mode switching (Auto, Full Execute, Plan, Explore, Review)
+- **ModeSelector**: Mode switching (Auto, Plan, Explore, Review), with Full Execute available as a separate composer toggle
 - **WorkspaceSelector**: Folder selection, sandbox mode
 
 ## IPC Communication
@@ -516,10 +516,11 @@ Jelico protects users from destructive AI actions with an approval workflow.
 |--------|---------|
 | Read files | Auto-allow |
 | Web search/fetch | Auto-allow |
-| Spawn sub-agents | Auto-allow |
+| Read-only sub-agents | Auto-allow |
+| Mutating sub-agents | Ask first |
 | Write/create files | Ask first |
 | Modify/delete files | Ask first |
-| Shell (safe: git status, ls, npm run) | Auto-allow |
+| Shell (safe: git status, pwd, npm list/info) | Auto-allow |
 | Shell (destructive: rm, kill, reset --hard) | Ask first |
 
 **Destructive Command Detection:**

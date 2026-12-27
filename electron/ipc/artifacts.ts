@@ -4,6 +4,43 @@ import { copyArtifactFile, getArtifactsBasePath } from '../services/artifactFile
 import * as path from 'path'
 
 export function registerArtifactHandlers() {
+  ipcMain.handle('artifacts:openPreview', async (_, html: string) => {
+    if (typeof html !== 'string') throw new Error('HTML preview content is required')
+    const preview = new BrowserWindow({
+      width: 1100,
+      height: 800,
+      autoHideMenuBar: true,
+      webPreferences: {
+        partition: `artifact-preview-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        devTools: false,
+      },
+    })
+    preview.webContents.session.webRequest.onBeforeRequest((details, callback) => {
+      const allowed = /^(data|blob):/i.test(details.url)
+      callback(allowed ? {} : { cancel: true })
+    })
+    preview.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    preview.webContents.on('will-frame-navigate', (details) => {
+      if (details.url === preview.webContents.getURL() || details.url === 'about:srcdoc' || details.url === 'about:blank') return
+      details.preventDefault()
+    })
+    preview.webContents.on('will-navigate', (details) => {
+      if (details.url === preview.webContents.getURL()) return
+      details.preventDefault()
+    })
+    try {
+      await preview.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      return { success: true }
+    } catch (error) {
+      if (!preview.isDestroyed()) preview.destroy()
+      throw error
+    }
+  })
+
   // List all artifacts
   ipcMain.handle('artifacts:list', async () => {
     return artifactDb.list()

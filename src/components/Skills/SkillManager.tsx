@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Plus, Edit2, Trash2, Zap, X } from 'lucide-react'
 import { useSkillStore } from '../../stores/skills'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 
 function splitTags(value: string): string[] {
   return value
@@ -208,6 +209,8 @@ function SkillEditor({
   const [tags, setTags] = useState(skill?.tags.join(', ') || '')
   const [suggestedMode, setSuggestedMode] = useState<AppSkillMode | ''>(skill?.suggestedMode || '')
   const [instructions, setInstructions] = useState(skill?.instructions || '')
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(true, dialogRef, onCancel)
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -223,7 +226,7 @@ function SkillEditor({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-xl bg-bg-surface shadow-xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Custom skill editor" tabIndex={-1} className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-xl bg-bg-surface shadow-xl">
         <form onSubmit={handleSubmit}>
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <div>

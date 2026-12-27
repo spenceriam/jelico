@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CardShell } from './CardShell'
 
 export interface DiffLine {
@@ -26,6 +27,7 @@ export interface DiffCardProps {
  */
 export function DiffCard({ files, title, defaultOpenPath }: DiffCardProps) {
   const [openPath, setOpenPath] = useState<string | null>(defaultOpenPath ?? null)
+  const idPrefix = useId()
   const totalAdded = files.reduce((n, f) => n + f.added, 0)
   const totalRemoved = files.reduce((n, f) => n + f.removed, 0)
 
@@ -40,17 +42,23 @@ export function DiffCard({ files, title, defaultOpenPath }: DiffCardProps) {
       }
     >
       <div className="tc-diff-files">
-        {files.map((file) => {
+        {files.map((file, index) => {
           const open = openPath === file.path
           return (
             <div key={file.path} className="tc-diff-file">
-              <button type="button" className="tc-diff-file-head" onClick={() => setOpenPath(open ? null : file.path)}>
+              <button
+                type="button"
+                className="tc-diff-file-head"
+                onClick={() => setOpenPath(open ? null : file.path)}
+                aria-expanded={open}
+                aria-controls={`${idPrefix}-diff-lines-${index}`}
+              >
                 <span className="tc-diff-file-name tc-mono">{file.path}</span>
                 <span className="tc-add">+{file.added}</span>
                 <span className="tc-del">&minus;{file.removed}</span>
-                <span className="tc-chev">{open ? '\u25be' : '\u25b8'}</span>
+                <span className="tc-chev" aria-hidden="true">{open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
               </button>
-              <div className={`tc-diff-lines ${open ? 'tc-diff-lines-open' : ''}`}>
+              <div id={`${idPrefix}-diff-lines-${index}`} aria-hidden={!open} className={`tc-diff-lines ${open ? 'tc-diff-lines-open' : ''}`}>
                 <div className="tc-diff-lines-inner">
                   {file.lines.map((line, i) => (
                     <div key={i} className={`tc-dl tc-dl-${line.kind}`}>{line.text}</div>

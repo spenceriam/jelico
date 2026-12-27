@@ -14,6 +14,7 @@ import { MessageActions } from './MessageActions'
 import { MermaidInline } from '../Canvas/MermaidViewer'
 import { useAgentStore } from '../../stores/agents'
 import { useViewerStore } from '../../stores/viewer'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useChatStore, type ToolCall, type ToolResult, type MessageUsage, type MessageAttachment, type StreamingSegment } from '../../stores/chat'
 
 interface MessageProps {
@@ -280,6 +281,8 @@ export function Message({
   const closeLightbox = () => {
     setLightboxImageUrl(null)
   }
+  const lightboxRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(Boolean(lightboxImageUrl), lightboxRef, closeLightbox)
 
   const markImagePreviewFailed = (key: string) => {
     setFailedImagePreviews((prev) => (
@@ -416,7 +419,7 @@ export function Message({
     }
 
     return (
-      <div className="flex gap-2.5 justify-end group relative">
+      <div className="flex items-center gap-2.5 justify-end group relative">
         {/* Timestamp - shows on hover */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
           <span className="text-xs text-text-muted">{timestamp}</span>
@@ -513,7 +516,7 @@ export function Message({
               <button
                 onClick={onRetry}
                 disabled={Boolean(isRetrying)}
-                className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
                 title="Retry this message"
               >
                 {isRetrying ? (
@@ -532,7 +535,7 @@ export function Message({
             {canEdit && !isEditing && (
               <button
                 onClick={handleStartEdit}
-                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
                 title="Edit message"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -543,7 +546,7 @@ export function Message({
               <button
                 onClick={() => { void handleSaveEdit() }}
                 disabled={!canSaveEdit}
-                className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-accent hover:text-accent-bright disabled:text-text-muted disabled:cursor-not-allowed transition-colors"
                 title="Save message"
               >
                 {isSavingEdit ? (
@@ -558,7 +561,7 @@ export function Message({
               <button
                 onClick={handleCancelEdit}
                 disabled={isSavingEdit}
-                className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary disabled:text-text-muted/60 disabled:cursor-not-allowed transition-colors"
+                className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary disabled:text-text-muted/60 disabled:cursor-not-allowed transition-colors"
                 title="Cancel editing"
               >
                 <X className="w-3.5 h-3.5" />
@@ -567,7 +570,7 @@ export function Message({
             )}
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
+              className="flex min-h-6 items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
               title="Copy to clipboard"
             >
               {copied ? (
@@ -587,7 +590,7 @@ export function Message({
         <UserAvatar name={userName} />
         {lightboxImageUrl && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
+            ref={lightboxRef} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
             onClick={closeLightbox}
           >
             <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
@@ -862,7 +865,7 @@ export function Message({
       </div>
       {lightboxImageUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
+          ref={lightboxRef} role="dialog" aria-modal="true" aria-label="Image preview" tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
           onClick={closeLightbox}
         >
           <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { CardShell } from './CardShell'
 
 export type ContextKind = 'memory' | 'soul' | 'spec' | 'skill' | 'conversation' | 'knowledge'
@@ -35,6 +36,7 @@ const KIND_LABEL: Record<ContextKind, string> = {
  */
 export function ContextCards({ chunks, total, defaultOpen = true }: ContextCardsProps) {
   const [openId, setOpenId] = useState<string | null>(chunks[0]?.id ?? null)
+  const idPrefix = useId()
 
   return (
     <CardShell
@@ -44,17 +46,24 @@ export function ContextCards({ chunks, total, defaultOpen = true }: ContextCards
       collapsible
       defaultOpen={defaultOpen}
     >
-      {chunks.map((chunk) => {
+      {chunks.map((chunk, index) => {
         const open = openId === chunk.id
+        const bodyId = `${idPrefix}-chunk-${index}`
         return (
           <div key={chunk.id} className="tc-chunk">
-            <button type="button" className="tc-chunk-head" onClick={() => setOpenId(open ? null : chunk.id)}>
+            <button
+              type="button"
+              className="tc-chunk-head"
+              onClick={() => setOpenId(open ? null : chunk.id)}
+              aria-expanded={open}
+              aria-controls={bodyId}
+            >
               <span className="tc-chunk-kind">{KIND_LABEL[chunk.kind]}</span>
               <span className="tc-chunk-title">{chunk.title}</span>
               {chunk.meta && <span className="tc-chunk-meta">{chunk.meta}</span>}
-              <span className="tc-chev">{open ? '\u25be' : '\u25b8'}</span>
+              <span className="tc-chev" aria-hidden="true">{open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
             </button>
-            <div className={`tc-chunk-body ${open ? 'tc-chunk-body-open' : ''}`}>
+            <div id={bodyId} aria-hidden={!open} className={`tc-chunk-body ${open ? 'tc-chunk-body-open' : ''}`}>
               <div className="tc-chunk-inner">
                 <p className="tc-chunk-text">{chunk.text}</p>
                 <span className="tc-chunk-source">{chunk.source}</span>

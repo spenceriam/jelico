@@ -435,9 +435,9 @@ const meta = getConversationSidebarStatusMeta(status)
               <div class="card-body">
                 <div class="mono cmd" style="margin-bottom:8px">"warm light sidebar mockup, amber accent, dense AI workspace UI"</div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-                  <img src="mockup-light.png" alt="variation 1" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
-                  <img src="mockup-dark.png" alt="variation 2" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
-                  <img src="mockup-states-dark.png" alt="variation 3" style="width:100%;border-radius:6px;border:1px solid var(--border-subtle);cursor:pointer" onclick="pickGen(this)">
+                  <button type="button" data-variation="1" style="height:120px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer" onclick="pickGen(this)">Variation 1</button>
+                  <button type="button" data-variation="2" style="height:120px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer" onclick="pickGen(this)">Variation 2</button>
+                  <button type="button" data-variation="3" style="height:120px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-muted);cursor:pointer" onclick="pickGen(this)">Variation 3</button>
                 </div>
                 <div class="note">3 variations &middot; 1024 &times; 1024 &middot; hover a variation to pin it</div>
               </div>
@@ -662,7 +662,7 @@ const meta = getConversationSidebarStatusMeta(status)
       document.getElementById('gen-model').value + ' \u00b7 ' + document.getElementById('gen-provider').value;
   }
   function pickGen(img) {
-    document.querySelectorAll('#imagegen img').forEach(i => i.style.outline = 'none');
+    document.querySelectorAll('#imagegen [data-variation]').forEach(i => i.style.outline = 'none');
     img.style.outline = '2px solid var(--accent)';
     img.style.outlineOffset = '1px';
   }

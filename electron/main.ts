@@ -11,6 +11,7 @@ import { registerArtifactHandlers } from './ipc/artifacts'
 import { registerSandboxHandlers } from './ipc/sandbox'
 import { registerMemoryHandlers } from './ipc/memory'
 import { registerPermissionHandlers } from './ipc/permissions'
+import { setPermissionWindow } from './services/permissionChecker'
 import { registerQueueHandlers } from './ipc/queue'
 import { registerTodoHandlers } from './ipc/todos'
 import { registerSoulHandlers } from './ipc/soul'
@@ -48,11 +49,10 @@ function getGitHash(): string {
 function getGitRepoUrl(): string {
   try {
     const remoteUrl = execSync('git config --get remote.origin.url', { encoding: 'utf-8' }).trim()
-    // Convert SSH URL to HTTPS if needed
-    if (remoteUrl.startsWith('git@github.com:')) {
-      return remoteUrl.replace('git@github.com:', 'https://github.com/').replace('.git', '')
-    }
-    return remoteUrl.replace('.git', '')
+    const httpsUrl = remoteUrl.startsWith('git@github.com:')
+      ? remoteUrl.replace('git@github.com:', 'https://github.com/').replace('.git', '')
+      : remoteUrl.replace('.git', '')
+    return isHttpUrl(httpsUrl) ? httpsUrl : 'https://github.com/spenceriam/jelico'
   } catch {
     return 'https://github.com/spenceriam/jelico'
   }
@@ -256,6 +256,7 @@ function createWindow() {
       spellcheck: true, // Enable native Chrome spellcheck
     },
   })
+  setPermissionWindow(mainWindow)
 
   // Load the app
   if (VITE_DEV_SERVER_URL) {
@@ -266,12 +267,13 @@ function createWindow() {
   }
 
   mainWindow.on('closed', () => {
+    setPermissionWindow(null)
     mainWindow = null
 
+    closeAllArtifactTestSessions()
     // Hidden artifact test windows can keep the process alive after the main
     // window closes. Force a full exit on non-macOS for predictable shutdown.
     if (process.platform !== 'darwin' && !isAppQuitting) {
-      closeAllArtifactTestSessions()
       app.quit()
     }
   })
@@ -283,15 +285,19 @@ function createWindow() {
       void shell.openExternal(url)
       return { action: 'deny' }
     }
-    return { action: 'allow' }
+    return { action: 'deny' }
   })
 
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  mainWindow.webContents.on('will-frame-navigate', (details) => {
     const currentUrl = mainWindow?.webContents.getURL() || ''
-    if (url === currentUrl) return
-    if (!isHttpUrl(url)) return
-    event.preventDefault()
-    void shell.openExternal(url)
+    if (details.url === currentUrl || details.url === 'about:srcdoc' || details.url === 'about:blank') return
+    details.preventDefault()
+  })
+
+  mainWindow.webContents.on('will-navigate', (details) => {
+    const currentUrl = mainWindow?.webContents.getURL() || ''
+    if (details.url === currentUrl) return
+    details.preventDefault()
   })
 
   // Handle renderer crashes silently - log and reload
@@ -332,7 +338,7 @@ function createWindow() {
     if (linkURL) {
       menuItems.push({
         label: 'Open Link in Browser',
-        click: () => shell.openExternal(linkURL)
+        click: () => { if (isHttpUrl(linkURL)) void shell.openExternal(linkURL) }
       })
       menuItems.push({
         label: 'Copy Link Address',

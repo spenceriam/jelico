@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 import { Shield, ShieldX, Clock, FolderOpen } from 'lucide-react'
 import { usePermissionStore, type PermissionAction } from '../../stores/permissions'
 import { useChatStore } from '../../stores/chat'
@@ -27,15 +28,35 @@ export function PermissionDialog() {
 
   // Handle either type of request
   const activeRequest = effectiveMain || pendingRequest
+  const activeRequestId = activeRequest ? ('requestId' in activeRequest ? activeRequest.requestId : activeRequest.id) : undefined
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const denyButtonRef = useRef<HTMLButtonElement>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    setSubmitting(false)
+    setError(null)
+  }, [activeRequestId])
+  useDialogFocus(Boolean(activeRequest), dialogRef, () => {
+    void handleGrant('deny', false)
+  }, denyButtonRef, activeRequestId)
+
   if (!activeRequest) return null
 
-  const isMainProcess = !!effectiveMain && activeRequest === effectiveMain
-
-  const handleGrant = async (permission: PermissionAction, remember: boolean = false) => {
-    if (isMainProcess) {
-      await respondToMainProcess(permission, remember)
-    } else {
-      grantPermission(permission, remember)
+  async function handleGrant(permission: PermissionAction, remember: boolean = false) {
+    if (submitting) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      if (effectiveMain && activeRequest === effectiveMain) {
+        await respondToMainProcess(permission, remember, effectiveMain.requestId)
+      } else {
+        await grantPermission(permission, remember)
+      }
+    } catch (grantError) {
+      setError(grantError instanceof Error ? grantError.message : 'Permission response failed. Try again.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -80,14 +101,14 @@ export function PermissionDialog() {
       data-window-toggle="ignore"
       className="fixed inset-0 z-50 flex items-center justify-center bg-bg-void/80 backdrop-blur-sm"
     >
-      <div className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-lg w-full mx-4 overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="permission-title" tabIndex={-1} className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-lg w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-border flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
             <Shield className="w-5 h-5 text-accent" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-text-primary">
+            <h3 id="permission-title" className="text-lg font-semibold text-text-primary">
               Permission to {permissionDetails.title}
             </h3>
             <p className="text-sm text-text-muted">
@@ -105,6 +126,10 @@ export function PermissionDialog() {
             </div>
           </div>
 
+          {activeRequest.preview && (
+            <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-bg-deep px-3 py-2 font-mono text-xs text-text-secondary">{activeRequest.preview}</pre>
+          )}
+
           {warningText && (
             <div className="mt-3 text-sm text-warning">{warningText}</div>
           )}
@@ -114,7 +139,7 @@ export function PermissionDialog() {
         <div className="px-6 py-4 border-t border-border space-y-2">
           {/* Allow Once */}
           <button
-            onClick={() => handleGrant('allow_once', false)}
+            onClick={() => handleGrant('allow_once', false)} disabled={submitting}
             className="w-full flex items-center gap-3 px-4 py-3 bg-bg-elevated border border-border rounded-lg text-text-primary hover:bg-bg-hover transition-colors"
           >
             <Clock className="w-5 h-5 text-text-muted" />
@@ -125,32 +150,37 @@ export function PermissionDialog() {
           </button>
 
           {/* Allow in Current Session */}
-          <button
-            onClick={() => handleGrant('allow_once', true)}
-            className="w-full flex items-center gap-3 px-4 py-3 bg-bg-elevated border border-border rounded-lg text-text-primary hover:bg-bg-hover transition-colors"
-          >
-            <Shield className="w-5 h-5 text-accent" />
-            <div className="text-left flex-1">
-              <div className="font-medium">Allow in Current Session</div>
-              <div className="text-xs text-text-muted">Until you close Jelico</div>
-            </div>
-          </button>
+          {activeRequest.toolName !== 'execute_script' && (
+            <button
+              onClick={() => handleGrant('allow_once', true)} disabled={submitting}
+              className="w-full flex items-center gap-3 px-4 py-3 bg-bg-elevated border border-border rounded-lg text-text-primary hover:bg-bg-hover transition-colors"
+            >
+              <Shield className="w-5 h-5 text-accent" />
+              <div className="text-left flex-1">
+                <div className="font-medium">Allow in Current Session</div>
+                <div className="text-xs text-text-muted">Until you close Jelico</div>
+              </div>
+            </button>
+          )}
 
           {/* Allow in Project */}
-          <button
-            onClick={() => handleGrant('allow_always', true)}
-            className="w-full flex items-center gap-3 px-4 py-3 bg-accent/10 border border-accent/30 rounded-lg text-accent hover:bg-accent/20 transition-colors"
-          >
-            <FolderOpen className="w-5 h-5" />
-            <div className="text-left flex-1">
-              <div className="font-medium">Allow in Project</div>
-              <div className="text-xs text-accent/70">Always allow for this workspace</div>
-            </div>
-          </button>
+          {activeRequest.workspaceId && activeRequest.toolName !== 'execute_script' && (
+            <button
+              onClick={() => handleGrant('allow_always', true)} disabled={submitting}
+              className="w-full flex items-center gap-3 px-4 py-3 bg-accent/10 border border-accent/30 rounded-lg text-accent hover:bg-accent/20 transition-colors"
+            >
+              <FolderOpen className="w-5 h-5" />
+              <div className="text-left flex-1">
+                <div className="font-medium">Allow in Project</div>
+                <div className="text-xs text-accent/70">Always allow this action for this workspace</div>
+              </div>
+            </button>
+          )}
 
           {/* Deny */}
           <button
-            onClick={() => handleGrant('deny', false)}
+            ref={denyButtonRef}
+            onClick={() => handleGrant('deny', false)} disabled={submitting}
             className="w-full flex items-center gap-3 px-4 py-3 bg-bg-deep border border-border rounded-lg text-text-muted hover:text-error hover:border-error/30 transition-colors"
           >
             <ShieldX className="w-5 h-5" />
@@ -159,6 +189,7 @@ export function PermissionDialog() {
               <div className="text-xs">Block this action</div>
             </div>
           </button>
+          {error && <div role="alert" className="pt-2 text-xs text-error">{error}</div>}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { diffLines } from 'diff'
 import {
   ChevronDown,
@@ -14,9 +14,11 @@ import { ToolChipGroup, type ToolChipDiff, type ToolChipItem, type ToolChipStatu
 import '../Thread/thread-cards.css'
 import type { ToolCall, ToolResult } from '../../stores/chat'
 import { useChatStore } from '../../stores/chat'
+import { usePermissionStore } from '../../stores/permissions'
 import { useAgentStore, type SubAgent } from '../../stores/agents'
 import { useArtifactStore } from '../../stores/artifacts'
 import { useViewerStore } from '../../stores/viewer'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 
 interface ToolCallDisplayProps {
   toolCalls: ToolCall[]
@@ -425,8 +427,7 @@ export function buildProcessingToneByToolCallId({
       const subAgent = agentMap.get(getSpawnedAgentId(toolResult?.result) || '')
       if (
         subAgent?.status === 'running' ||
-        subAgent?.status === 'pending' ||
-        subAgent?.status === 'waiting_for_input'
+        subAgent?.status === 'pending'
       ) {
         isProcessing = true
       }
@@ -646,7 +647,8 @@ function buildToolChipItem(
   toolCall: ToolCall,
   toolResult: ToolResult | undefined,
   isStreaming: boolean | undefined,
-  index: number
+  index: number,
+  pendingApproval = false
 ): ToolChipItem {
   const state = resolveToolCallState(toolCall, toolResult, isStreaming)
   const formattedResult = state.hasResult && toolResult ? formatToolResult(toolResult.result) : null
@@ -657,6 +659,8 @@ function buildToolChipItem(
     status = 'canceled'
   } else if (toolResult?.error || formattedResult?.isError || state.status === 'error') {
     status = 'failed'
+  } else if (!toolResult && pendingApproval) {
+    status = 'waiting'
   } else if (!toolResult && (state.isInProgress || isStreaming)) {
     status = 'running'
   }
@@ -707,6 +711,12 @@ export function SingleToolCallDisplay({
 
   const { agents } = useAgentStore()
   const activeConversationId = useChatStore((state) => state.activeConversationId)
+  const hasPendingApproval = usePermissionStore((state) =>
+    state.mainProcessRequests.some((request) =>
+      request.conversationId === activeConversationId &&
+      (request.toolCallId ? request.toolCallId === toolCall.id : request.toolName === toolCall.name)
+    )
+  )
   const { selectArtifact, openCanvas, artifacts } = useArtifactStore()
   const openFile = useViewerStore((state) => state.openFile)
 
@@ -818,13 +828,12 @@ export function SingleToolCallDisplay({
     !!subAgent &&
     (
       subAgent.status === 'running' ||
-      subAgent.status === 'pending' ||
-      subAgent.status === 'waiting_for_input'
+      subAgent.status === 'pending'
     )
   const isProcessing = toolCall.name === 'spawn_agent'
     ? (isInProgress || isSubAgentInProgress)
     : isInProgress
-  const processingToneClass = isProcessing
+  const processingToneClass = isProcessing && !hasPendingApproval
     ? `tool-call-pill-processing tool-call-pill-processing-tone-${(processingTone ?? 0) % 4}`
     : ''
 
@@ -894,6 +903,10 @@ export function SingleToolCallDisplay({
     ? linkedArtifact.title
     : 'Open current artifact'
 
+  const thumbnailRef = useRef<HTMLDivElement>(null)
+  const thumbnailOpen = isThumbnailOpen && Boolean(expandedPreviewUrl) && !isThumbnailFailed
+  useDialogFocus(thumbnailOpen, thumbnailRef, () => setIsThumbnailOpen(false))
+
   const handleArtifactClick = () => {
     if (linkedArtifact) {
       selectArtifact(linkedArtifact.id)
@@ -901,19 +914,7 @@ export function SingleToolCallDisplay({
     }
   }
 
-  useEffect(() => {
-    if (!isThumbnailOpen) return
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsThumbnailOpen(false)
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isThumbnailOpen])
-
+  // Escape is owned by the shared modal stack.
   useEffect(() => {
     setIsThumbnailOpen(false)
     setIsThumbnailFailed(false)
@@ -921,13 +922,15 @@ export function SingleToolCallDisplay({
   }, [toolCall.id])
 
   return (
-    <div className="border-b border-border-subtle last:border-b-0 overflow-hidden bg-transparent">
+    <div className="max-w-[720px] border-b border-border-subtle last:border-b-0 overflow-hidden bg-transparent">
       {/* Header */}
       <button
         onClick={isExpandable ? () => setExpanded(!expanded) : undefined}
         className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left ${
           isExpandable ? 'hover:bg-bg-hover transition-colors' : ''
         } ${processingToneClass}`}
+        aria-expanded={isExpandable ? expanded : undefined}
+        aria-controls={isExpandable ? `tool-call-details-${toolCall.id}` : undefined}
       >
         {isExpandable ? (
           expanded ? (
@@ -945,7 +948,7 @@ export function SingleToolCallDisplay({
         {toolCall.name === 'spawn_agent' && subAgent ? (
           // Show sub-agent status
           subAgent.status === 'completed' ? (
-            <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+            <CheckCircle className="w-4 h-4 text-success opacity-60 flex-shrink-0" />
           ) : subAgent.status === 'waiting_for_input' ? (
             <Pause className="w-4 h-4 text-warning flex-shrink-0" />
           ) : subAgent.status === 'failed' ? (
@@ -960,7 +963,7 @@ export function SingleToolCallDisplay({
               <XCircle className="w-4 h-4 text-text-muted flex-shrink-0" />
             )}
             {hasResult && !formattedResult?.isError && !isCanceled && (
-              <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+              <CheckCircle className="w-4 h-4 text-success opacity-60 flex-shrink-0" />
             )}
             {hasError ? (
               <XCircle className="w-4 h-4 text-error flex-shrink-0" />
@@ -1028,18 +1031,19 @@ export function SingleToolCallDisplay({
 
       {/* Expanded content - collapsible sections */}
       {expanded && isExpandable && (
-        <div className="border-t border-border bg-bg-surface">
+        <div id={`tool-call-details-${toolCall.id}`} className="border-t border-border bg-bg-surface">
           {/* Sub-agent details are shown per tool card (single source of truth) */}
           {toolCall.name === 'spawn_agent' && subAgent && (
             <div className="px-3 py-2 space-y-2">
               <div className="flex items-center gap-2 text-xs text-text-muted">
                 <span className={`w-2 h-2 rounded-full ${
                   subAgent.status === 'running' || subAgent.status === 'pending'
-                    || subAgent.status === 'waiting_for_input'
                     ? 'bg-accent animate-pulse'
-                    : subAgent.status === 'completed'
-                      ? 'bg-green-500'
-                      : 'bg-error'
+                    : subAgent.status === 'waiting_for_input'
+                      ? 'bg-warning'
+                      : subAgent.status === 'completed'
+                        ? 'bg-success opacity-60'
+                        : 'bg-error'
                 }`} />
                 <span>{getSubAgentStateLabel(subAgent.status)}</span>
                 {subAgent.latestUpdate?.phase && (
@@ -1103,7 +1107,7 @@ export function SingleToolCallDisplay({
           )}
 
           {/* In progress indicator - for non-spawn_agent tools */}
-          {isInProgress && toolCall.name !== 'spawn_agent' && (
+          {isInProgress && !hasPendingApproval && toolCall.name !== 'spawn_agent' && (
             <div className="px-3 py-2 border-t border-border/50">
               <div className="text-xs text-text-muted">
                 {status === 'starting' ? 'Starting...' : 'Running...'}
@@ -1113,9 +1117,9 @@ export function SingleToolCallDisplay({
         </div>
       )}
 
-      {isThumbnailOpen && expandedPreviewUrl && !isThumbnailFailed && (
+      {thumbnailOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          ref={thumbnailRef} role="dialog" aria-modal="true" aria-label="Artifact preview" tabIndex={-1} className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
           onClick={() => setIsThumbnailOpen(false)}
         >
           <div className="relative" onClick={(event) => event.stopPropagation()}>
@@ -1128,7 +1132,7 @@ export function SingleToolCallDisplay({
               <X className="w-4 h-4" />
             </button>
             <img
-              src={expandedPreviewUrl}
+              src={expandedPreviewUrl ?? undefined}
               alt="Expanded HTML artifact thumbnail preview"
               className="max-w-[90vw] max-h-[85vh] object-contain rounded shadow-2xl"
               onError={() => {
@@ -1249,8 +1253,29 @@ export function ConsolidatedToolCallGroup({
   isStreaming?: boolean
   processingToneByToolCallId: Map<string, number>
 }) {
+  const activeConversationId = useChatStore((state) => state.activeConversationId)
+  const pendingApprovalToolNames = usePermissionStore((state) =>
+    new Set(
+      state.mainProcessRequests
+        .filter((request) => request.conversationId === activeConversationId && !request.toolCallId)
+        .map((request) => request.toolName)
+    )
+  )
+  const pendingApprovalToolCallIds = usePermissionStore((state) =>
+    new Set(
+      state.mainProcessRequests
+        .filter((request) => request.conversationId === activeConversationId && request.toolCallId)
+        .map((request) => request.toolCallId)
+    )
+  )
   const items = toolCalls.map((toolCall, index) =>
-    buildToolChipItem(toolCall, resultsMap.get(toolCall.id), isStreaming, index)
+    buildToolChipItem(
+      toolCall,
+      resultsMap.get(toolCall.id),
+      isStreaming,
+      index,
+      pendingApprovalToolCallIds.has(toolCall.id) || pendingApprovalToolNames.has(toolCall.name)
+    )
   )
   const diffs = buildToolChipDiffs(toolCalls, resultsMap)
 

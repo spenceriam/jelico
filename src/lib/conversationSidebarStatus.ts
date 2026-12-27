@@ -6,6 +6,7 @@ export interface ConversationSidebarStatusInput {
   hasPendingAgent: boolean
   hasWaitingAgent: boolean
   hasClarificationRequest: boolean
+  hasApprovalRequest?: boolean
   hasInterruptedStream: boolean
   hasFailedAgent: boolean
   hasConversationError: boolean
@@ -18,8 +19,8 @@ export interface ConversationSidebarStatusMeta {
 }
 
 export const CONVERSATION_SIDEBAR_STATUS_ORDER: ConversationSidebarStatus[] = [
-  'in_progress',
   'waiting',
+  'in_progress',
   'error',
   'done',
 ]
@@ -27,12 +28,12 @@ export const CONVERSATION_SIDEBAR_STATUS_ORDER: ConversationSidebarStatus[] = [
 export function getConversationSidebarStatus(
   input: ConversationSidebarStatusInput
 ): ConversationSidebarStatus {
-  if (input.isStreaming || input.hasRunningAgent || input.hasPendingAgent) {
-    return 'in_progress'
+  if (input.hasClarificationRequest || input.hasWaitingAgent || input.hasApprovalRequest) {
+    return 'waiting'
   }
 
-  if (input.hasClarificationRequest || input.hasWaitingAgent) {
-    return 'waiting'
+  if (input.isStreaming || input.hasRunningAgent || input.hasPendingAgent) {
+    return 'in_progress'
   }
 
   if (input.hasInterruptedStream || input.hasFailedAgent || input.hasConversationError) {

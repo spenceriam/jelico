@@ -4,7 +4,7 @@ Open `index.html` for the complete catalog. Most references are standalone HTML 
 
 ## Libraries.dev React lab
 
-`libraries-dev-lab.html` is a high-fidelity preview of the compact Jelico direction. It follows the production shell geometry and reuses the same `Message`, tool, activity, approval, and agent components, backed by `thinking-orbs`, `border-beam`, and `bot-avatars`. Sidebar, header, composer, and settings containers are lightweight preview approximations rather than the runtime containers. Run it through Vite:
+`libraries-dev-lab.html` is a high-fidelity preview of the compact Jelico direction. It follows the production shell geometry and uses store-free presentational messages and tool rows alongside the real activity, approval, and agent components, backed by `thinking-orbs` and `bot-avatars`. Sidebar, header, composer, Canvas, and settings containers are lightweight preview approximations rather than the runtime containers. Preview state uses only the `jelico:mockup:*` storage keys and never writes production theme, mode, or sidebar preferences. Run it through Vite:
 
 ```bash
 npm run dev:mockups
@@ -16,7 +16,7 @@ Then open:
 http://localhost:5173/mockups/libraries-dev-lab.html
 ```
 
-The mockup uses the same 9pt default app/chat scale as Jelico and includes a light/dark switch, conversation and activity-canvas views, approval resolution, and the Agents & Teams settings surface. Its controls are isolated in a small mockup harness above the app shell.
+The mockup uses the same 9pt default app/chat scale as Jelico and includes a light/dark switch, a normal document Canvas with Preview/Code tabs, approval resolution, and the Agents & Teams settings surface. Its controls are isolated in a small mockup harness above the app shell.
 
 ## Archived references
 

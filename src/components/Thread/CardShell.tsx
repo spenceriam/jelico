@@ -62,7 +62,7 @@ export function CardShell({
       ) : (
         <div className="tc-card-head">{contents}</div>
       )}
-      <div id={bodyId} className={`tc-card-body ${expanded ? 'tc-card-body-open' : ''}`}>
+      <div id={bodyId} aria-hidden={!expanded} className={`tc-card-body ${expanded ? 'tc-card-body-open' : ''}`}>
         <div className="tc-card-body-inner">{children}</div>
       </div>
       {actions && <div className="tc-card-actions">{actions}</div>}

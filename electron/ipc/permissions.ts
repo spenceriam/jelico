@@ -1,6 +1,21 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { permissionDb } from '../services/database.js'
 
+function validatePersistentPermission(toolName: string, actionPattern: string, workspaceId: string | undefined, permission: 'allow_always' | 'allow_once' | 'deny') {
+  if (!['allow_always', 'allow_once', 'deny'].includes(permission)) {
+    throw new Error('Invalid permission action')
+  }
+  if (!toolName.trim() || !actionPattern.trim()) {
+    throw new Error('Permission tool and action are required')
+  }
+  if (!workspaceId?.trim()) {
+    throw new Error('Persistent permissions require a workspace')
+  }
+  if (toolName === 'execute_script') {
+    throw new Error('Script permissions must be approved for each request')
+  }
+}
+
 export function registerPermissionHandlers() {
   // List permissions
   ipcMain.handle('permissions:list', async (_, workspaceId?: string) => {
@@ -24,6 +39,7 @@ export function registerPermissionHandlers() {
     permission: 'allow_always' | 'allow_once' | 'deny'
     workspaceId?: string
   }) => {
+    validatePersistentPermission(permission.toolName, permission.actionPattern, permission.workspaceId, permission.permission)
     return permissionDb.create(permission)
   })
 
@@ -34,6 +50,15 @@ export function registerPermissionHandlers() {
     permission?: 'allow_always' | 'allow_once' | 'deny'
     workspaceId?: string
   }) => {
+    const existing = permissionDb.get(id)
+    if (existing) {
+      validatePersistentPermission(
+        updates.toolName ?? existing.tool_name,
+        updates.actionPattern ?? existing.action_pattern,
+        updates.workspaceId !== undefined ? updates.workspaceId : existing.workspace_id ?? undefined,
+        updates.permission ?? existing.permission
+      )
+    }
     return permissionDb.update(id, updates)
   })
 

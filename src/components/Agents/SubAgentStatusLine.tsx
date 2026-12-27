@@ -30,8 +30,15 @@ export function SubAgentStatusLine() {
         let status = 'Thinking...'
         const latestMessage = sanitizeStatusMessage(agent.latestUpdate?.message)
         const pendingTool = [...agent.toolCalls].reverse().find((tc) => tc.result === undefined)
+        const activityState = agent.status !== 'running'
+          ? null
+          : pendingTool
+            ? activityStateForTool(pendingTool.name)
+            : 'breathing'
 
-        if (agent.toolCalls.length > 0) {
+        if (agent.status === 'waiting_for_input') {
+          status = 'Waiting for input...'
+        } else if (agent.toolCalls.length > 0) {
           // Prefer real tool activity over stale "Starting..." progress updates.
           const lastTool = pendingTool ?? agent.toolCalls[agent.toolCalls.length - 1]
           status = getToolStatus(lastTool.name, lastTool.args, !!lastTool.result)
@@ -44,7 +51,7 @@ export function SubAgentStatusLine() {
             key={agent.id}
             className="flex items-center gap-2 py-0.5 text-text-secondary"
           >
-            <ActivityOrb state={activityStateForTool(pendingTool?.name)} />
+            {activityState && <ActivityOrb state={activityState} />}
             <span className="text-xs font-medium text-text-muted">
               {agent.displayName || agent.name}:
             </span>

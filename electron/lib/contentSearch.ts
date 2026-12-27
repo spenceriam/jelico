@@ -1,6 +1,7 @@
 import { glob } from 'glob'
 import path from 'path'
 import fs from 'fs/promises'
+import { filterContainedPaths, resolveContainedPath, assertContainedGlobPattern } from './toolPaths'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 
 export interface ContentSearchMatch {
@@ -155,11 +156,10 @@ async function searchWithRipgrep(options: {
       '--line-number',
       '--column',
       '--hidden',
+      '--no-ignore',
       '--no-messages',
       '--max-filesize',
       String(options.maxFileBytes),
-      '--max-total-count',
-      String(options.maxResults),
     ]
 
     if (!options.caseSensitive) args.push('-i')
@@ -186,6 +186,16 @@ async function searchWithRipgrep(options: {
     const fileContext = new Map<string, Map<number, string>>()
     let scannedFiles = 0
     const rawMatches: Array<{ path: string; line: number; column: number }> = []
+    const rawMatchSafetyLimit = Math.max(1000, options.maxResults * 20)
+    const stopForSafety = () => {
+      if (settled) return
+      finish(null)
+      try {
+        child.kill()
+      } catch {
+        // Ignore cleanup races after a capped search.
+      }
+    }
 
     const appendLineContext = (filePath: string, line: number, text: string) => {
       const normalizedPath = normalizeResultPath(filePath)
@@ -217,6 +227,7 @@ async function searchWithRipgrep(options: {
     killTimeout.unref?.()
 
     const parseLine = (line: string) => {
+      if (settled) return
       const trimmed = line.trim()
       if (!trimmed) return
 
@@ -255,7 +266,7 @@ async function searchWithRipgrep(options: {
         ? data.submatches[0]
         : null
       const column = Number.isFinite(firstSubmatch?.start)
-        ? Number(firstSubmatch.start) + 1
+        ? Buffer.from(lineText).subarray(0, Number(firstSubmatch.start)).toString('utf8').length + 1
         : 1
 
       rawMatches.push({
@@ -263,9 +274,17 @@ async function searchWithRipgrep(options: {
         line: lineNumber,
         column,
       })
+      if (rawMatches.length >= rawMatchSafetyLimit) {
+        stopForSafety()
+      }
     }
 
     child.stdout.on('data', (chunk: Buffer | string) => {
+      if (settled) return
+      if (buffer.length + chunk.toString().length > 10 * 1024 * 1024) {
+        stopForSafety()
+        return
+      }
       buffer += chunk.toString()
       let newlineIndex = buffer.indexOf('\n')
       while (newlineIndex >= 0) {
@@ -279,7 +298,7 @@ async function searchWithRipgrep(options: {
       finish(null)
     })
 
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       if (settled) return
       if (buffer.trim()) parseLine(buffer)
 
@@ -289,8 +308,10 @@ async function searchWithRipgrep(options: {
         return
       }
 
-      const truncated = rawMatches.length >= options.maxResults
-      const selected = rawMatches.slice(0, options.maxResults)
+      const containedPaths = new Set(await filterContainedPaths(options.rootDir, rawMatches.map((entry) => entry.path)))
+      const containedMatches = rawMatches.filter((entry) => containedPaths.has(entry.path))
+      const truncated = containedMatches.length > options.maxResults
+      const selected = containedMatches.slice(0, options.maxResults)
       const matches = selected.map((entry) => {
         const byLine = fileContext.get(entry.path)
         const start = Math.max(1, entry.line - options.contextLines)
@@ -333,11 +354,12 @@ async function searchWithNodeScanner(options: {
   let truncated = false
 
   for (const relFile of options.files) {
-    const filePath = path.join(options.rootDir, relFile)
-
     try {
-      const stat = await fs.stat(filePath)
-      if (stat.size > options.maxFileBytes) continue
+      const lexicalStat = await fs.lstat(path.join(options.rootDir, relFile))
+      if (lexicalStat.isSymbolicLink()) continue
+      const filePath = await resolveContainedPath(options.rootDir, relFile)
+      const stat = await fs.lstat(filePath)
+      if (!stat.isFile() || stat.size > options.maxFileBytes) continue
       const content = await fs.readFile(filePath, 'utf-8')
       if (!content || isProbablyBinary(content)) continue
 
@@ -351,17 +373,16 @@ async function searchWithNodeScanner(options: {
         }
 
         const { line, column } = computeLineColumn(content, match.index)
+        if (matches.length >= options.maxResults) {
+          truncated = true
+          return { matches, truncated }
+        }
         matches.push({
           path: relFile.replace(/\\/g, '/'),
           line,
           column,
           snippet: buildSnippet(content, line, options.contextLines),
         })
-
-        if (matches.length >= options.maxResults) {
-          truncated = true
-          return { matches, truncated }
-        }
       }
     } catch {
       // Skip unreadable or non-text files.
@@ -376,6 +397,9 @@ export async function searchFileContents(options: ContentSearchOptions): Promise
     ? options.includeGlobs
     : ['**/*']
   const excludeGlobs = [...DEFAULT_EXCLUDES, ...(options.excludeGlobs || [])]
+  for (const globPattern of [...includeGlobs, ...excludeGlobs]) {
+    assertContainedGlobPattern(globPattern)
+  }
 
   const maxResults = clampPositiveInt(options.maxResults, 200, 2000)
   const contextLines = clampNonNegativeInt(options.contextLines, 1, 8)
@@ -393,12 +417,14 @@ export async function searchFileContents(options: ContentSearchOptions): Promise
     throw new Error(`Invalid regex pattern: ${error?.message || 'unknown error'}`)
   }
 
-  const files = await glob(includeGlobs, {
+  const globFiles = await glob(includeGlobs, {
     cwd: options.rootDir,
     ignore: excludeGlobs,
     nodir: true,
     dot: true,
+    follow: false,
   })
+  const files = await filterContainedPaths(options.rootDir, globFiles)
   const scannedFiles = files.length
 
   if (files.length === 0) {

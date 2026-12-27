@@ -48,10 +48,10 @@ export const COLOR_THEMES: ColorTheme[] = [
       bgActive: '#2a2a32',
     },
     light: {
-      accent: '#9f740f',
-      accentBright: '#b58411',
-      accentDim: '#7d5a0c',
-      accentGlow: 'rgba(159, 116, 15, 0.18)',
+      accent: '#6f5008',
+      accentBright: '#654806',
+      accentDim: '#5f4305',
+      accentGlow: 'rgba(111, 80, 8, 0.16)',
       bgVoid: '#f7f2ea',
       bgDeep: '#d7cab7',
       bgSurface: '#e7dccb',
@@ -196,6 +196,8 @@ function getSystemTheme(): 'dark' | 'light' {
   return 'dark'
 }
 
+let systemThemeListenerRegistered = false
+
 export const useThemeStore = create<ThemeStore>((set, get) => ({
   mode: 'dark',
   colorThemeId: 'default',
@@ -246,8 +248,11 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     if (effectiveMode === 'light') {
       root.style.setProperty('--text-primary', '#191612')
       root.style.setProperty('--text-secondary', '#4e473f')
-      root.style.setProperty('--text-muted', '#70675c')
-      root.style.setProperty('--text-faint', '#9b9186')
+      root.style.setProperty('--text-muted', '#595147')
+      root.style.setProperty('--text-faint', '#564e45')
+      root.style.setProperty('--warning', '#6f5008')
+      root.style.setProperty('--success', '#2f7a3d')
+      root.style.setProperty('--error', '#b4232f')
       root.style.setProperty('--border', '#c8b79f')
       root.style.setProperty('--border-subtle', '#d9cab7')
       root.style.setProperty('--border-strong', '#9f896d')
@@ -255,9 +260,12 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       root.classList.add('light')
     } else {
       root.style.setProperty('--text-primary', '#e8e6e3')
-      root.style.setProperty('--text-secondary', '#a09a92')
-      root.style.setProperty('--text-muted', '#6b6660')
-      root.style.setProperty('--text-faint', '#4a4540')
+      root.style.setProperty('--warning', '#e8a84c')
+      root.style.setProperty('--success', '#5cb97b')
+      root.style.setProperty('--error', '#e85c5c')
+      root.style.setProperty('--text-secondary', '#b0a89f')
+      root.style.setProperty('--text-muted', '#918a81')
+      root.style.setProperty('--text-faint', '#8f8880')
       root.style.setProperty('--border', '#2a2926')
       root.style.setProperty('--border-subtle', '#1f1e1c')
       root.style.setProperty('--border-strong', 'rgba(255, 255, 255, 0.15)')
@@ -279,8 +287,9 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
     get().applyTheme()
 
-    // Listen for system theme changes
-    if (typeof window !== 'undefined') {
+    // Listen for system theme changes once per renderer lifecycle.
+    if (typeof window !== 'undefined' && !systemThemeListenerRegistered) {
+      systemThemeListenerRegistered = true
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (get().mode === 'system') {
           get().applyTheme()

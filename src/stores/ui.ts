@@ -56,6 +56,10 @@ const getInitialContextTextState = (): boolean => {
   return stored === 'true'
 }
 
+const getInitialSidebarCollapsed = (): boolean => {
+  return localStorage.getItem('jelico:sidebarCollapsed') === 'true'
+}
+
 const roundToHalf = (value: number): number => Math.round(value * 2) / 2
 
 const clampPointSize = (value: number): number => {
@@ -111,7 +115,7 @@ const getInitialArtifactDocumentFontPt = (): number => {
 }
 
 export const useUIStore = create<UIStore>((set) => ({
-  sidebarCollapsed: false,
+  sidebarCollapsed: getInitialSidebarCollapsed(),
   showContextText: getInitialContextTextState(),
   settingsOpen: false,
   settingsTab: 'profile',
@@ -129,7 +133,11 @@ export const useUIStore = create<UIStore>((set) => ({
   onboardingComplete: getInitialOnboardingState(),
   onboardingStep: 0,
 
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+  toggleSidebar: () => set((state) => {
+    const next = !state.sidebarCollapsed
+    localStorage.setItem('jelico:sidebarCollapsed', String(next))
+    return { sidebarCollapsed: next }
+  }),
   toggleContextText: () => set((state) => {
     const next = !state.showContextText
     localStorage.setItem('jelico:showContextText', String(next))

@@ -9,6 +9,7 @@ import { DocumentViewer } from './DocumentViewer'
 import { FileDispatcher } from './FileDispatcher'
 import { HtmlViewer } from './HtmlViewer'
 import { MermaidViewer } from './MermaidViewer'
+import { SvgViewer } from './SvgViewer'
 
 const TYPE_ICONS: Record<ArtifactType, React.ComponentType<{ className?: string }>> = {
   code: FileCode,
@@ -468,14 +469,7 @@ function ArtifactContent({ artifact }: { artifact: Artifact }) {
     case 'html':
       return <HtmlViewer html={artifact.content} onSave={handleSave} />
     case 'svg':
-      return (
-        <div className="h-full flex items-center justify-center p-4 bg-bg-deep">
-          <div
-            className="max-w-full max-h-full"
-            dangerouslySetInnerHTML={{ __html: artifact.content }}
-          />
-        </div>
-      )
+      return <SvgViewer content={artifact.content} title={artifact.title} />
     case 'mermaid':
       return (
         <MermaidViewer content={artifact.content} title={artifact.title} />

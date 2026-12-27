@@ -3,6 +3,7 @@ import { Settings, Settings2 } from 'lucide-react'
 import { useChatStore } from '../../stores/chat'
 import { useProviderStore } from '../../stores/providers'
 import { useUIStore } from '../../stores/ui'
+import { usePermissionStore } from '../../stores/permissions'
 import { useContextStore } from '../../stores/context'
 import { useWorkspaceStore } from '../../stores/workspaces'
 import { useArtifactStore } from '../../stores/artifacts'
@@ -10,7 +11,7 @@ import { useClarificationStore, type ClarificationRequest } from '../../stores/c
 import { MessageList } from './MessageList'
 import { ChatInput } from './ChatInput'
 import { InlineApprovals } from '../Thread/InlineApprovals'
-// Behavior mode is integrated into the composer footer.
+import { ModeSelector } from '../ModeSelector/ModeSelector'
 import { WorkspaceSelector } from '../Workspace/WorkspaceSelector'
 import { ModelSelector } from '../Model/ModelSelector'
 import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
@@ -247,7 +248,13 @@ export function ChatArea() {
     }
   }
 
-  const showBottomStatusRow = isStreaming || isCompacting || isProcessing || modeTransitioning
+  const hasPendingInlineApproval = usePermissionStore((state) =>
+    state.mainProcessRequests.some((request) => request.conversationId === activeConversationId)
+  )
+  const hasActiveClarification = useClarificationStore((state) =>
+    Boolean(activeConversationId && state.requestsByConversation[activeConversationId])
+  )
+  const showBottomStatusRow = !hasPendingInlineApproval && !hasActiveClarification && (isStreaming || isCompacting || isProcessing || modeTransitioning)
 
   useEffect(() => {
     if (!showBottomStatusRow) {
@@ -534,7 +541,7 @@ export function ChatArea() {
   const chatContainerClass = canvasOpen
     ? 'max-w-3xl mx-auto py-6 px-4'
     : 'w-full py-6 px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
-  const footerContainerClass = 'w-full max-w-3xl mx-auto px-4'
+  const footerContainerClass = 'w-full max-w-3xl mx-auto px-4 pb-3'
   const welcomeContainerClass = canvasOpen
     ? 'w-full max-w-3xl mx-auto px-4'
     : 'w-full px-[26px] md:px-[42px] lg:px-[58px] xl:px-[110px]'
@@ -568,6 +575,7 @@ export function ChatArea() {
                 disabled={!activeProviderId || !activeModel}
                 isStreaming={isStreaming}
               />
+              <InlineApprovals />
             </div>
           </div>
         </div>
@@ -680,8 +688,10 @@ export function ChatArea() {
 
       {/* Input area */}
       <div className="pane-surface border-t border-border">
-        <div className={`${footerContainerClass} pt-0 pb-0`}>
-          {/* Mode selection lives inside the composer footer. */}
+        <div className={`${footerContainerClass} pt-0`}>
+          <div className="-mx-4 px-4 py-0">
+            <ModeSelector flatTop />
+          </div>
 
           <div className="pt-2">
             <ChatInput
@@ -1274,7 +1284,9 @@ function NewChatView({ disabled, isStreaming }: NewChatViewProps) {
         )}
       </div>
 
-      {/* Behavior mode is available in the composer footer. */}
+      <div className="relative z-10 flex justify-center">
+        <ModeSelector />
+      </div>
 
       {/* Workspace, Model selector, and Settings */}
       <div className="relative z-30 flex justify-center items-center gap-3">

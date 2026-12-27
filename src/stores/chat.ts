@@ -1748,6 +1748,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
           title: artifact.title,
           content: artifact.content,
           language: artifact.language,
+          workspaceMutable: artifact.workspaceMutable,
         })
         createdArtifacts.push({
           id: newArtifact.id,
@@ -1767,6 +1768,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
           title: update.updates.title,
           content: update.updates.content,
           language: update.updates.language,
+          workspaceMutable: update.updates.workspaceMutable,
         })
         console.log('[Chat Store] Artifact updated:', update.id)
       } catch (error) {
@@ -1780,6 +1782,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         id: agent.id,
         parentId: channelId,  // Link agent to stream for deterministic cleanup
         name: agent.name,
+        profileId: agent.profileId,
         displayName: agent.displayName,  // Friendly name like "Maya: Creating Wordle"
         task: agent.task,
         mode: agent.mode,

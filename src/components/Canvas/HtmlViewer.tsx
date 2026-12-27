@@ -10,6 +10,8 @@ interface HtmlViewerProps {
   onSave?: (content: string) => void
 }
 
+const PREVIEW_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">`
+
 const PREVIEW_STORAGE_SHIM = `<script>
 (() => {
   const createMemoryStorage = () => {
@@ -57,16 +59,14 @@ const PREVIEW_STORAGE_SHIM = `<script>
 })()
 </script>`
 
-function injectPreviewShim(html: string): string {
-  if (/<head[^>]*>/i.test(html)) {
-    return html.replace(/<head[^>]*>/i, (match) => `${match}\n${PREVIEW_STORAGE_SHIM}`)
+export function injectPreviewShim(html: string): string {
+  const sanitized = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi, '')
+  const injection = `${PREVIEW_CSP}\n${PREVIEW_STORAGE_SHIM}`
+  const doctype = sanitized.match(/^\s*<!doctype[^>]*>/i)
+  if (doctype) {
+    return `${doctype[0]}\n${injection}\n${sanitized.slice(doctype[0].length)}`
   }
-
-  if (/<body[^>]*>/i.test(html)) {
-    return html.replace(/<body[^>]*>/i, (match) => `${match}\n${PREVIEW_STORAGE_SHIM}`)
-  }
-
-  return `${PREVIEW_STORAGE_SHIM}\n${html}`
+  return `${injection}\n${sanitized}`
 }
 
 // Debounce hook
@@ -163,6 +163,7 @@ export function HtmlViewer({ html, isStreaming = false, onSave }: HtmlViewerProp
   // Use the HTML as-is if it's a complete document, otherwise wrap it
   // Memoize to avoid recalculating on every render
   const sandboxedHtml = useMemo(() => {
+    const sanitizedContent = displayContent.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh[^>]*>/gi, '')
     if (isCompleteDocument) {
       return injectPreviewShim(displayContent)
     }
@@ -172,6 +173,7 @@ export function HtmlViewer({ html, isStreaming = false, onSave }: HtmlViewerProp
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${PREVIEW_CSP}
   ${PREVIEW_STORAGE_SHIM}
   <style>
     * { box-sizing: border-box; }
@@ -188,7 +190,7 @@ export function HtmlViewer({ html, isStreaming = false, onSave }: HtmlViewerProp
   </style>
 </head>
 <body>
-  ${displayContent}
+  ${sanitizedContent}
 </body>
 </html>`
   }, [displayContent, isCompleteDocument])
@@ -205,10 +207,9 @@ export function HtmlViewer({ html, isStreaming = false, onSave }: HtmlViewerProp
   }
 
   const handleOpenExternal = () => {
-    const blob = new Blob([sandboxedHtml], { type: 'text/html' })
-    const url = URL.createObjectURL(blob)
-    window.open(url, '_blank')
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    void window.jelico.artifacts.openPreview(sandboxedHtml).catch((error) => {
+      console.error('Failed to open HTML preview:', error)
+    })
   }
 
   return (
@@ -344,7 +345,7 @@ export function HtmlViewer({ html, isStreaming = false, onSave }: HtmlViewerProp
             key={refreshKey}
             srcDoc={sandboxedHtml}
             className="w-full h-full border-0 bg-white"
-            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+            sandbox="allow-scripts allow-modals"
             title="HTML Preview"
           />
         ) : view === 'diff' ? (

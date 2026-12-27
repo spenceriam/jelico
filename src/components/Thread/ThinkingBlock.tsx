@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { useId, useState } from 'react'
+import { CheckCircle, ChevronDown, ChevronRight } from 'lucide-react'
 import { ActivityOrb } from '../StatusIndicators'
 
 export type ThinkingStatus = 'thinking' | 'done'
@@ -19,6 +19,7 @@ export interface ThinkingBlockProps {
  */
 export function ThinkingBlock({ status, summary, text = '', defaultOpen = false }: ThinkingBlockProps) {
   const [open, setOpen] = useState(defaultOpen)
+  const bodyId = useId()
   const words = text.split(/(\s+)/).filter(Boolean)
   const hasBody = words.some((w) => !/^\s+$/.test(w))
 
@@ -29,12 +30,13 @@ export function ThinkingBlock({ status, summary, text = '', defaultOpen = false 
         className="tc-think-head"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls={hasBody ? bodyId : undefined}
         disabled={!hasBody}
       >
         {status === 'thinking' ? (
           <ActivityOrb state="breathing" />
         ) : (
-          <span className="tc-think-check" aria-hidden="true"><Check size={10} strokeWidth={1.8} /></span>
+          <span className="tc-think-check" aria-hidden="true"><CheckCircle size={12} strokeWidth={1.8} className="text-success opacity-60" /></span>
         )}
         <span className="tc-think-label">
           {status === 'thinking' ? 'Thinking' : summary ?? 'Thought'}
@@ -46,7 +48,7 @@ export function ThinkingBlock({ status, summary, text = '', defaultOpen = false 
         )}
       </button>
       {hasBody && (
-        <div className={`tc-think-body ${open ? 'tc-think-body-open' : ''}`}>
+        <div id={bodyId} aria-hidden={!open} className={`tc-think-body ${open ? 'tc-think-body-open' : ''}`}>
           <div className="tc-think-inner">
             {words.map((w, i) =>
               /^\s+$/.test(w) ? (

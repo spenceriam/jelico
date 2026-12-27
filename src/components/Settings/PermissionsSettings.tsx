@@ -100,8 +100,8 @@ export function PermissionsSettings() {
             <div>
               <p className="text-text-primary font-medium">Allow All Actions (This Session)</p>
               <p className="text-sm text-text-muted mt-1">
-                Bypasses ALL permission checks until Jelico is closed. The AI will execute
-                any command without asking.
+                Allows actions without prompting until Jelico is closed. Explicit Deny rules
+                and current mode capability limits still apply.
               </p>
               <div className="mt-2 p-3 bg-bg-deep rounded-lg">
                 <p className="text-xs text-text-muted flex items-start gap-2">
@@ -129,7 +129,7 @@ export function PermissionsSettings() {
           {confirmAllowAll && (
             <div className="border border-error/50 rounded-lg p-4 bg-error/5">
               <p className="text-text-primary mb-3">
-                Are you sure? This will allow all AI actions without prompting.
+                Are you sure? This will allow actions without prompting, except explicit Deny rules and mode limits.
               </p>
               <div className="flex gap-2">
                 <button
@@ -178,10 +178,14 @@ export function PermissionsSettings() {
                 </td>
               </tr>
               <tr className="border-b border-border">
-                <td className="px-4 py-3 text-text-primary">Spawn sub-agents</td>
+                <td className="px-4 py-3 text-text-primary">Read-only sub-agents</td>
                 <td className="px-4 py-3">
                   <span className="text-green-400">Auto-allow</span>
                 </td>
+              </tr>
+              <tr className="border-b border-border">
+                <td className="px-4 py-3 text-text-primary">Mutating sub-agents</td>
+                <td className="px-4 py-3"><span className="text-accent">Ask first</span></td>
               </tr>
               <tr className="border-b border-border">
                 <td className="px-4 py-3 text-text-primary">Write/create files</td>
@@ -205,7 +209,7 @@ export function PermissionsSettings() {
           </table>
         </div>
         <p className="text-xs text-text-muted mt-2">
-          Safe commands: git status, ls, npm run, etc. Destructive: rm, kill, git reset --hard, etc.
+          Safe commands: git status, pwd, npm list/info, etc. Destructive: rm, kill, git reset --hard, etc.
         </p>
       </div>
 

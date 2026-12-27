@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Minus } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Minus } from 'lucide-react'
 import { ActivityOrb, activityStateForTool } from '../StatusIndicators'
 
-export type ToolChipStatus = 'running' | 'done' | 'failed' | 'canceled'
+export type ToolChipStatus = 'running' | 'waiting' | 'done' | 'failed' | 'canceled'
 
 export interface ToolChipItem {
   id: string
@@ -31,6 +31,7 @@ export interface ToolChipGroupProps {
 }
 
 const STATUS_ICON: Record<Exclude<ToolChipStatus, 'running'>, ReactNode> = {
+  waiting: <Clock className="tc-chip-canceled" size={11} strokeWidth={1.7} role="img" aria-label="Waiting for approval" />,
   done: <Check className="tc-chip-ok" size={11} strokeWidth={1.8} role="img" aria-label="Done" />,
   failed: <AlertTriangle className="tc-chip-fail" size={11} strokeWidth={1.7} role="img" aria-label="Failed" />,
   canceled: <Minus className="tc-chip-canceled" size={11} strokeWidth={1.7} role="img" aria-label="Canceled" />,
@@ -46,10 +47,12 @@ function formatDuration(ms?: number): string | null {
  * Thinking is a separate component - this never contains reasoning.
  */
 export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolChipGroupProps) {
+  const groupId = useId()
   const [open, setOpen] = useState(defaultOpen)
   const [openIds, setOpenIds] = useState<Set<string>>(new Set())
 
   const running = items.filter((i) => i.status === 'running').length
+  const waiting = items.filter((i) => i.status === 'waiting').length
   const failed = items.filter((i) => i.status === 'failed').length
 
   const toggleItem = (id: string) => {
@@ -63,14 +66,15 @@ export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolCh
 
   return (
     <div className={`tc-tools ${open ? 'tc-tools-open' : ''}`}>
-      <button type="button" className="tc-tools-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="tc-tools-head" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={`${groupId}-list`}>
         <span className="tc-chev" aria-hidden="true">{open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}</span>
         <span>{items.length} tool call{items.length === 1 ? '' : 's'}</span>
         {running > 0 && <span className="tc-tools-live">{running} running</span>}
+        {waiting > 0 && <span className="tc-tools-waiting">{waiting} waiting</span>}
         {failed > 0 && <span className="tc-tools-failed">{failed} failed</span>}
       </button>
 
-      <div className="tc-tools-list">
+      <div id={`${groupId}-list`} className="tc-tools-list" aria-hidden={!open}>
         {items.map((item) => {
           const isOpen = openIds.has(item.id)
           const duration = formatDuration(item.durationMs)
@@ -80,7 +84,8 @@ export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolCh
                 type="button"
                 className="tc-chip-row"
                 onClick={() => toggleItem(item.id)}
-                aria-expanded={isOpen}
+                aria-expanded={item.detail ? isOpen : undefined}
+                aria-controls={item.detail ? `${groupId}-${item.id}` : undefined}
                 aria-busy={item.status === 'running'}
               >
                 <span className="tc-chip-status">
@@ -98,7 +103,7 @@ export function ToolChipGroup({ items, diffs = [], defaultOpen = false }: ToolCh
                 )}
               </button>
               {item.detail && (
-                <div className={`tc-chip-body ${isOpen ? 'tc-chip-body-open' : ''}`}>
+                <div id={`${groupId}-${item.id}`} aria-hidden={!isOpen} className={`tc-chip-body ${isOpen ? 'tc-chip-body-open' : ''}`}>
                   <div className="tc-chip-inner">{item.detail}</div>
                 </div>
               )}

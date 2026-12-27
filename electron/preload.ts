@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('jelico', {
     revealPath: (filePath: string) => ipcRenderer.invoke('artifacts:revealPath', filePath),
     download: (id: string) => ipcRenderer.invoke('artifacts:download', id),
     getBasePath: () => ipcRenderer.invoke('artifacts:getBasePath'),
+    openPreview: (html: string) => ipcRenderer.invoke('artifacts:openPreview', html),
   },
   sandbox: {
     getPath: () => ipcRenderer.invoke('sandbox:getPath'),
@@ -171,6 +172,8 @@ contextBridge.exposeInMainWorld('jelico', {
       toolName: string
       action: string
       workspaceId?: string
+      conversationId?: string
+      scope?: 'once' | 'session' | 'conversation' | 'workspace'
     }) => ipcRenderer.invoke('permission:respond', data),
     getPendingRequests: () => ipcRenderer.invoke('permission:getPending'),
     getAllowAll: () => ipcRenderer.invoke('permission:getAllowAll'),
@@ -181,6 +184,7 @@ contextBridge.exposeInMainWorld('jelico', {
     onPermissionRequest: (callback: (request: {
       requestId: string
       toolName: string
+      toolCallId?: string
       action: string
       description: string
       preview?: string
@@ -190,6 +194,11 @@ contextBridge.exposeInMainWorld('jelico', {
       const handler = (_: any, request: any) => callback(request)
       ipcRenderer.on('permission:request', handler)
       return () => ipcRenderer.removeListener('permission:request', handler)
+    },
+    onPermissionCancel: (callback: (data: { requestId: string }) => void) => {
+      const handler = (_: any, data: { requestId: string }) => callback(data)
+      ipcRenderer.on('permission:cancel', handler)
+      return () => ipcRenderer.removeListener('permission:cancel', handler)
     },
   },
   soul: {

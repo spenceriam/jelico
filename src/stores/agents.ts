@@ -14,6 +14,7 @@ export interface SubAgent {
   parentId?: string
   conversationId?: string  // Track which conversation this agent belongs to
   name: string
+  profileId?: string       // Stable role/profile identity for presentation
   displayName?: string     // Friendly display name like "Maya: Creating Wordle"
   task: string
   mode: AgentMode
@@ -46,6 +47,7 @@ interface AgentStore {
   addAgent: (params: {
     id: string
     name: string
+    profileId?: string
     displayName?: string
     task: string
     mode?: AgentMode
@@ -77,11 +79,12 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
   activeAgentId: null,
 
   // Add an agent (called when main process spawns one)
-  addAgent: ({ id, name, displayName, task, mode = 'auto', parentId, conversationId }) => {
+  addAgent: ({ id, name, displayName, task, mode = 'auto', parentId, conversationId, profileId }) => {
     const agent: SubAgent = {
       id,
       parentId,
       conversationId,
+      profileId,
       name,
       displayName,
       task,

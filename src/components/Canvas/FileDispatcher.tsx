@@ -8,6 +8,8 @@ import {
 import type { OpenedFile } from '../../stores/viewer'
 import { CodeViewer } from './CodeViewer'
 import { MermaidViewer } from './MermaidViewer'
+import { SvgViewer } from './SvgViewer'
+import { injectPreviewShim } from './HtmlViewer'
 
 /**
  * Which surface the right panel should use for an opened file.
@@ -167,22 +169,6 @@ export function FileDispatcher({ file }: FileDispatcherProps) {
   }
 }
 
-function htmlDocument(html: string): string {
-  const trimmed = html.trim()
-  if (/^<!doctype/i.test(trimmed) || /^<html/i.test(trimmed)) return html
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-</head>
-<body>
-${html}
-</body>
-</html>`
-}
-
 interface BrowserPreviewProps {
   title: string
   /** HTML source rendered via srcDoc. */
@@ -196,7 +182,7 @@ interface BrowserPreviewProps {
  * previewed pages cannot reach the app DOM.
  */
 function BrowserPreview({ title, html, url }: BrowserPreviewProps) {
-  const srcDoc = html !== undefined ? htmlDocument(html) : undefined
+  const srcDoc = html !== undefined ? injectPreviewShim(html) : undefined
 
   return (
     <div className="h-full flex flex-col bg-bg-deep">
@@ -210,7 +196,7 @@ function BrowserPreview({ title, html, url }: BrowserPreviewProps) {
         srcDoc={srcDoc}
         src={srcDoc === undefined ? url : undefined}
         className="flex-1 w-full border-0 bg-white"
-        sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+        sandbox="allow-scripts allow-modals"
         title={title}
       />
     </div>
@@ -219,14 +205,7 @@ function BrowserPreview({ title, html, url }: BrowserPreviewProps) {
 
 function SvgPreview({ file, url }: { file: OpenedFile; url?: string }) {
   if (file.content !== undefined && file.content.length > 0) {
-    return (
-      <div className="h-full flex items-center justify-center p-4 bg-bg-deep overflow-auto">
-        <div
-          className="max-w-full max-h-full"
-          dangerouslySetInnerHTML={{ __html: file.content }}
-        />
-      </div>
-    )
+    return <SvgViewer content={file.content} title={file.title} />
   }
 
   return url ? <ImagePreview url={url} title={file.title} /> : <UnsupportedCard file={file} />

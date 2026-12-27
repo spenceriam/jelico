@@ -38,7 +38,8 @@ async function loadUrlAndWaitForLoad(win: BrowserWindow, url: string): Promise<v
       resolve()
     }
 
-    const onFail = (_: unknown, code: number, description: string) => {
+    const onFail = (_event: unknown, code: number, description: string, _validatedURL: string, isMainFrame: boolean) => {
+      if (code === -3 || !isMainFrame) return
       cleanup()
       reject(new Error(`Failed to load artifact preview (${code}): ${description}`))
     }
@@ -56,7 +57,7 @@ async function loadUrlAndWaitForLoad(win: BrowserWindow, url: string): Promise<v
 
     // Register listeners BEFORE starting navigation to avoid missing did-finish-load.
     win.webContents.once('did-finish-load', onLoad)
-    win.webContents.once('did-fail-load', onFail)
+    win.webContents.on('did-fail-load', onFail)
     void win.loadURL(url).catch(onLoadError)
   })
 }
@@ -168,10 +169,19 @@ export async function openArtifactTestSession(input: {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      partition: `artifact-test-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     },
   })
 
+  win.webContents.session.webRequest.onBeforeRequest((details, callback) => {
+    callback(/^(data|blob):/i.test(details.url) ? {} : { cancel: true })
+  })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-frame-navigate', (details) => {
+    if (details.url === win.webContents.getURL() || details.url === 'about:srcdoc' || details.url === 'about:blank') return
+    details.preventDefault()
+  })
+  win.webContents.on('will-navigate', (details) => details.preventDefault())
 
   const sessionId = createSessionId()
   const session: ArtifactTestSession = {
@@ -189,7 +199,13 @@ export async function openArtifactTestSession(input: {
   })
 
   const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
-  await loadUrlAndWaitForLoad(win, dataUrl)
+  try {
+    await loadUrlAndWaitForLoad(win, dataUrl)
+  } catch (error) {
+    sessions.delete(sessionId)
+    if (!win.isDestroyed()) win.destroy()
+    throw error
+  }
 
   return {
     sessionId,

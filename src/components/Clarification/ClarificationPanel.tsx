@@ -5,12 +5,11 @@
  * never get clipped by chat layout.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Check, X } from 'lucide-react'
 import { useClarificationStore, type ClarificationQuestion } from '../../stores/clarification'
+import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useChatStore } from '../../stores/chat'
-import { useUIStore } from '../../stores/ui'
-
 // Single option row
 function OptionRow({
   label,
@@ -244,7 +243,6 @@ export function ClarificationPanel() {
     clearForConversation,
   } = useClarificationStore()
   const { isStreaming, activeConversationId, stopStreaming } = useChatStore()
-  const { sidebarCollapsed } = useUIStore()
   const [activeTab, setActiveTab] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -252,6 +250,11 @@ export function ClarificationPanel() {
     if (!activeRequest) return
     setActiveTab(0)
   }, [activeRequest?.id])
+
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(Boolean(activeRequest), dialogRef, () => {
+    void handleDismiss()
+  }, undefined, activeRequest?.id)
 
   if (!activeRequest) return null
 
@@ -268,16 +271,20 @@ export function ClarificationPanel() {
     }
   }
 
-  const handleDismiss = async () => {
-    if (isSubmitting) return
+  async function handleDismiss() {
+    if (!activeRequest || isSubmitting) return
 
     // If this clarification belongs to the currently active running stream,
     // stop the stream so the blocked ask_user_question is cancelled cleanly.
-    if (isStreaming && activeConversationId === activeRequest.conversationId) {
-      await stopStreaming()
+    try {
+      if (isStreaming && activeConversationId === activeRequest.conversationId) {
+        await stopStreaming()
+      }
+    } catch (error) {
+      console.error('Failed to stop clarification stream:', error)
+    } finally {
+      clearForConversation(activeRequest.conversationId)
     }
-
-    clearForConversation(activeRequest.conversationId)
   }
 
   const answeredCount = questions.filter(q => q.selectedOptions.length > 0).length
@@ -295,10 +302,9 @@ export function ClarificationPanel() {
   return (
     <div
       data-window-toggle="ignore"
-      className="fixed inset-y-0 right-0 z-[45] flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
-      style={{ left: sidebarCollapsed ? 0 : '16rem' }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-bg-void/80 backdrop-blur-sm p-4"
     >
-      <div className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-3xl w-full max-h-[88vh] overflow-hidden flex flex-col">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Clarification required" tabIndex={-1} className="bg-bg-surface border border-border rounded-xl shadow-xl max-w-3xl w-full max-h-[88vh] overflow-hidden flex flex-col">
         {/* Header with topic */}
         <div className="px-4 py-3 border-b border-border bg-bg-elevated/50">
           <div className="flex items-start justify-between gap-3">

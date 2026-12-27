@@ -16,7 +16,7 @@ const STATUS_COLORS: Record<AgentStatus, string> = {
   pending: 'text-text-muted',
   running: 'text-accent',
   waiting_for_input: 'text-warning',
-  completed: 'text-green-500',
+  completed: 'text-success opacity-60',
   failed: 'text-error',
   cancelled: 'text-text-muted',
 }
@@ -27,7 +27,8 @@ export function AgentPanel() {
 
   if (agents.length === 0) return null
 
-  const runningCount = agents.filter((a) => a.status === 'running' || a.status === 'waiting_for_input').length
+  const runningCount = agents.filter((a) => a.status === 'running').length
+  const waitingCount = agents.filter((a) => a.status === 'waiting_for_input').length
   const completedCount = agents.filter(
     (a) => a.status === 'completed' || a.status === 'failed' || a.status === 'cancelled'
   ).length
@@ -53,6 +54,9 @@ export function AgentPanel() {
             <span className="text-xs">{agents.length} agent{agents.length !== 1 ? 's' : ''}</span>
             {runningCount > 0 && (
               <span className="text-xs text-accent">({runningCount} active)</span>
+            )}
+            {waitingCount > 0 && (
+              <span className="text-xs text-warning">({waitingCount} waiting)</span>
             )}
           </div>
         </div>
@@ -125,7 +129,7 @@ function AgentItem({
         </button>
 
         <AgentAvatar
-          id={agent.id}
+          id={agent.profileId ?? agent.mode}
           name={agent.displayName || agent.name}
           size={32}
           running={agent.status === 'running'}
@@ -201,7 +205,7 @@ function AgentItem({
                   >
                     <span className="text-accent">{tc.name}</span>
                     {tc.result !== undefined && (
-                      <CheckCircle className="w-3 h-3 text-green-500" />
+                      <CheckCircle className="w-3 h-3 text-success opacity-60" />
                     )}
                   </div>
                 ))}
